@@ -401,6 +401,19 @@ input:disabled { opacity: .5; }
 
 /* Zufallsfaktor pro Produkt neu würfeln */
 td.zf-cell { white-space: nowrap; }
-button.icon.dice { padding: 2px 4px; margin-left: 2px; }
-button.icon.dice:hover { color: var(--accent); }
-button.icon.dice:disabled { opacity: .4; }
+td.zf-cell > * { vertical-align: middle; }
+button.icon.dice {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-left: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  transition: background .15s, color .15s, transform .15s;
+}
+button.icon.dice:hover, button.icon.dice:focus-visible {
+  background: var(--accent); border-color: var(--accent); color: var(--accent-text); transform: translateY(-1px);
+}
+button.icon.dice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.icon.dice:active { transform: scale(.94); }
+button.icon.dice:disabled { opacity: 1; cursor: wait; }
+button.icon.dice:disabled svg { animation: dice-roll .5s ease-in-out infinite; }
+@keyframes dice-roll { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button.icon.dice:disabled svg { animation: none; } }

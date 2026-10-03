@@ -105,7 +105,7 @@ function render() {
         <td class="num">${num(p.demand_factor)}</td>
         <td class="num zf-cell">${num(p.random_factor, 3)}${editing ? '' : `
           <button class="icon dice" data-act="reroll-zf" title="Zufallsfaktor von „${esc(p.name)}“ neu würfeln" aria-label="Zufallsfaktor neu würfeln">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="5.5" r="1.1" fill="currentColor"/><circle cx="10.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/></svg>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.2" cy="5.2" r="1.25" fill="currentColor"/><circle cx="10.8" cy="5.2" r="1.25" fill="currentColor"/><circle cx="8" cy="8" r="1.25" fill="currentColor"/><circle cx="5.2" cy="10.8" r="1.25" fill="currentColor"/><circle cx="10.8" cy="10.8" r="1.25" fill="currentColor"/></svg>
           </button>`}</td>
         <td class="num price">${money.format(p.price)}</td>
         <td class="num ${cls}">${delta >= 0 ? '+' : ''}${num(delta * 100, 1)} %</td>
