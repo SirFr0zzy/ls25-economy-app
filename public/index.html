@@ -28,9 +28,37 @@
     <section>
       <div class="section-head">
         <h2>Preise</h2>
-        <span class="note" id="updated"></span>
+        <div class="section-tools">
+          <span class="note" id="updated"></span>
+          <div class="segmented" role="group" aria-label="Ansicht">
+            <button type="button" data-view="cards" aria-pressed="true" title="Kachelansicht">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>
+              Kacheln
+            </button>
+            <button type="button" data-view="table" aria-pressed="false" title="Tabellenansicht">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 3.5h13M1.5 8h13M1.5 12.5h13"/></svg>
+              Tabelle
+            </button>
+          </div>
+        </div>
       </div>
       <div class="market-grid" id="market"></div>
+      <div class="card market-table" id="market-table-wrap" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="name"><button class="th-sort">Produkt</button></th>
+                <th class="num" data-sort="price"><button class="th-sort">Preis</button></th>
+                <th class="num" data-sort="delta"><button class="th-sort">Δ Normalpreis</button></th>
+                <th>Trend</th>
+                <th data-sort="hint"><button class="th-sort">Hinweis</button></th>
+              </tr>
+            </thead>
+            <tbody id="market-rows"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 

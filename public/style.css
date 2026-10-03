@@ -30,6 +30,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--bg);
@@ -308,3 +309,23 @@ button.market-card:hover svg.spark path { stroke: var(--accent); }
 .mc-spark svg.spark path { vector-effect: non-scaling-stroke; }
 .pin-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #pin-change input { width: 160px; letter-spacing: .2em; }
+
+/* Ansicht umschalten (Markt) */
+.section-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.section-head { align-items: center; flex-wrap: wrap; }
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--surface); }
+.segmented button {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: none; border-radius: 6px; background: none; color: var(--muted);
+  padding: 5px 10px; font-weight: 600; font-size: 13px;
+}
+.segmented button svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.market-table { padding: 6px 18px; }
+.market-table tbody tr:last-child td { border-bottom: none; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td, tr.clickable:focus-visible td { background: var(--bg); }
+tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+tr.clickable:hover svg.spark path { stroke: var(--accent); }
+.mt-name { font-weight: 600; }
