@@ -264,3 +264,16 @@ body.login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-it
   .pin { gap: 6px; }
   .pin input { width: 40px; height: 50px; }
 }
+
+/* Sortierbare Spaltenköpfe */
+button.th-sort {
+  border: none; background: none; padding: 0; color: inherit;
+  font: inherit; font-weight: inherit; cursor: pointer; white-space: nowrap;
+}
+button.th-sort::after {
+  content: attr(data-arrow); display: inline-block; width: 1em; margin-left: 3px;
+  font-size: 9px; vertical-align: 1px; text-align: left;
+}
+th.num button.th-sort::after { margin-left: 2px; }
+button.th-sort:hover { color: var(--text); }
+th.sorted, th.sorted button.th-sort { color: var(--text); }
