@@ -208,3 +208,8 @@ input.invalid { border-color: var(--down); }
   .field { grid-template-columns: 1fr; }
   .field .help { grid-column: 1; }
 }
+
+/* Gefahrenbereich */
+.card.danger { border-color: color-mix(in srgb, var(--down) 45%, var(--border)); }
+button.danger-btn { background: transparent; color: var(--down); border-color: var(--down); }
+button.danger-btn:hover { background: var(--down); color: var(--surface); }

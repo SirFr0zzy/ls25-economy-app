@@ -196,6 +196,21 @@ $('#btn-defaults').addEventListener('click', () => {
   toast('Standardwerte geladen – zum Übernehmen speichern');
 });
 
+$('#btn-clear-history').addEventListener('click', async (e) => {
+  if (!confirm('Gesamten Preis- und Periodenverlauf wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/history', { method: 'DELETE' });
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    toast('Verlauf gelöscht');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 window.addEventListener('beforeunload', (e) => {
   if (saved && JSON.stringify(readForm()) !== JSON.stringify(saved)) e.preventDefault();
 });

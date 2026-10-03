@@ -186,6 +186,24 @@ app.put('/api/settings', route(async (req, res) => {
   res.json({ config: await getConfig(pool), defaults: DEFAULT_CONFIG, labels: PERIOD_LABELS });
 }));
 
+// Preis- und Periodenverlauf löschen. Aktuelle Periode und aktuelle Preise bleiben als neuer Startpunkt.
+app.delete('/api/history', route(async (_req, res) => {
+  await tx(async (db) => {
+    const cur = await currentPeriod(db);
+    await db.query('DELETE FROM price_history');
+    await db.query('DELETE FROM periods WHERE id <> $1', [cur.id]);
+    const { rows: [period] } = await db.query(
+      'UPDATE periods SET streak = 1, started_at = now() WHERE id = $1 RETURNING *', [cur.id]);
+    await db.query(
+      `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
+       SELECT id, $1, $2, demand_factor, random_factor,
+              round(base_price * $2 * demand_factor * random_factor, 2)
+       FROM products`,
+      [period.id, period.economy_factor]);
+  });
+  res.status(204).end();
+}));
+
 // Schema anwenden; beim allerersten Start Startprodukte anlegen und mit einer normalen Periode beginnen
 await pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
 await tx(async (db) => {
