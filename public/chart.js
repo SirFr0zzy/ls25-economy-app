@@ -1,4 +1,4 @@
-// Preisverlauf als SVG-Liniendiagramm mit Periodenbändern, Basispreis-Linie und Hover-Tooltip.
+// Preisverlauf als SVG-Liniendiagramm mit Periodenbändern, optionaler Basispreis-Linie und Hover-Tooltip.
 
 const NS = 'http://www.w3.org/2000/svg';
 const HEIGHT = 300;
@@ -23,7 +23,7 @@ function niceTicks(min, max, count = 5) {
 /**
  * @param container  Element, in das gezeichnet wird
  * @param opts.history  [{created_at, price, period_id, period_type, ...}] chronologisch
- * @param opts.basePrice  Referenzlinie
+ * @param opts.basePrice  Referenzlinie (optional, null = keine)
  * @param opts.periodLabels  { krise: 'Krise', ... }
  * @param opts.format  { money(v), moneyShort(v), num(v), date(d) }
  * @param opts.onHover  (index|null) => void
@@ -43,8 +43,9 @@ export function renderPriceChart(container, { history, basePrice, periodLabels, 
   }
 
   const prices = history.map((h) => h.price);
-  let lo = Math.min(...prices, basePrice);
-  let hi = Math.max(...prices, basePrice);
+  const refs = basePrice != null ? [basePrice] : [];
+  let lo = Math.min(...prices, ...refs);
+  let hi = Math.max(...prices, ...refs);
   const pad = (hi - lo) * 0.08 || hi * 0.05 || 1;
   const ticks = niceTicks(lo - pad, hi + pad);
   lo = Math.min(lo - pad, ticks[0]);
@@ -91,9 +92,11 @@ export function renderPriceChart(container, { history, basePrice, periodLabels, 
   }
 
   // Basispreis
-  el('line', { x1: M.left, x2: M.left + innerW, y1: y(basePrice), y2: y(basePrice), class: 'base' }, svg);
-  el('text', { x: M.left + innerW, y: y(basePrice) - 5, 'text-anchor': 'end', class: 'base-label' }, svg)
-    .textContent = `Basis ${format.money(basePrice)}`;
+  if (basePrice != null) {
+    el('line', { x1: M.left, x2: M.left + innerW, y1: y(basePrice), y2: y(basePrice), class: 'base' }, svg);
+    el('text', { x: M.left + innerW, y: y(basePrice) - 5, 'text-anchor': 'end', class: 'base-label' }, svg)
+      .textContent = `Basis ${format.money(basePrice)}`;
+  }
 
   // Preislinie
   el('path', { class: 'line', d: history.map((h, i) => `${i ? 'L' : 'M'}${x(i)},${y(h.price)}`).join(' ') }, svg);

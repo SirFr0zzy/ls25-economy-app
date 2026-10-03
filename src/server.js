@@ -115,7 +115,7 @@ const route = (fn) => async (req, res) => {
   }
 };
 
-// --- Öffentliche Marktansicht: nur Preise, keine Faktoren ---
+// --- Öffentliche Marktansicht: nur Preise – keine Faktoren, kein Basispreis ---
 
 app.get('/api/public/market', route(async (_req, res) => {
   const { period, labels, products } = await getState();
@@ -123,13 +123,13 @@ app.get('/api/public/market', route(async (_req, res) => {
     period: { type: period.type, started_at: period.started_at },
     labels,
     products: products.map((p) => ({
-      id: p.id, name: p.name, base_price: p.base_price, price: p.price, hint: p.hint, spark: p.spark,
+      id: p.id, name: p.name, price: p.price, hint: p.hint, spark: p.spark,
     })),
   });
 }));
 
 app.get('/api/public/products/:id/history', route(async (req, res) => {
-  const { rows: [product] } = await pool.query('SELECT id, name, base_price FROM products WHERE id = $1', [req.params.id]);
+  const { rows: [product] } = await pool.query('SELECT id, name FROM products WHERE id = $1', [req.params.id]);
   if (!product) return res.status(404).json({ error: 'Produkt nicht gefunden' });
   const { rows: history } = await pool.query(
     `SELECT * FROM (

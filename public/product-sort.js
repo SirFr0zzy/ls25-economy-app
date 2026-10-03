@@ -9,6 +9,7 @@ const sortValue = {
   random_factor: (p) => p.random_factor,
   price: (p) => p.price,
   delta: (p) => (p.base_price ? p.price / p.base_price - 1 : 0),
+  change: (p) => p.change ?? 0,
   hint: (p) => p.hint ?? '',
 };
 

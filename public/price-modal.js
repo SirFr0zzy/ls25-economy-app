@@ -1,5 +1,6 @@
 // Preisverlauf-Fenster (Diagramm + Datentabelle), genutzt von Markt- und Adminbereich.
 // showFactors = false blendet Wirtschafts-, Nachfrage- und Zufallsfaktor aus.
+// Ohne product.base_price (Marktansicht) gibt es keine Basispreis-Linie, Δ bezieht sich dann auf den Vorpreis.
 import { renderPriceChart } from './chart.js';
 
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -66,7 +67,7 @@ function setActiveRow(i) {
 function draw() {
   const { product, history, labels } = current;
   chart = renderPriceChart(q('[data-chart]'), {
-    history, basePrice: product.base_price, periodLabels: labels, format, onHover: setActiveRow,
+    history, basePrice: product.base_price ?? null, periodLabels: labels, format, onHover: setActiveRow,
   });
 }
 
@@ -77,27 +78,30 @@ export function openPriceModal({ product, history, labels, showFactors = false }
   if (!modal) build();
   current = { product, history, labels };
   const prices = history.map((h) => h.price);
+  const hasBase = product.base_price != null;
   const avg = prices.reduce((a, b) => a + b, 0) / (prices.length || 1);
 
   q('[data-title]').textContent = product.name;
   q('[data-stats]').innerHTML = [
-    ['Aktuell', prices.at(-1)], ['Basis', product.base_price],
+    ['Aktuell', prices.at(-1)], ...(hasBase ? [['Basis', product.base_price]] : []),
     ['Minimum', Math.min(...prices)], ['Maximum', Math.max(...prices)], ['Durchschnitt', avg],
   ].map(([k, v]) => `<dl class="stat"><dt>${k}</dt><dd>${prices.length ? money.format(v) : '–'}</dd></dl>`).join('')
     + `<dl class="stat"><dt>Datenpunkte</dt><dd>${prices.length}</dd></dl>`;
 
   q('[data-legend]').innerHTML =
-    `<span><span class="sw line"></span>Preis</span><span><span class="sw dash"></span>Basispreis</span>`
+    '<span><span class="sw line"></span>Preis</span>'
+    + (hasBase ? '<span><span class="sw dash"></span>Basispreis</span>' : '')
     + Object.entries(labels).map(([k, v]) =>
       `<span><span class="sw" style="background:var(--${k});opacity:.35"></span>${v}</span>`).join('');
 
   q('[data-head]').innerHTML = '<th>Zeitpunkt</th><th>Periode</th>'
     + (showFactors ? '<th class="num">WF</th><th class="num">Nachfrage</th><th class="num">Zufall</th>' : '')
-    + '<th class="num">Preis</th><th class="num">Δ Basis</th>';
+    + `<th class="num">Preis</th><th class="num">${hasBase ? 'Δ Basis' : 'Δ Vorher'}</th>`;
 
   // Neueste zuerst
   q('[data-rows]').innerHTML = history.map((h, i) => {
-    const delta = h.price / product.base_price - 1;
+    const ref = hasBase ? product.base_price : history[i - 1]?.price;
+    const delta = ref ? h.price / ref - 1 : null;
     const cls = delta > 0.0001 ? 'up' : delta < -0.0001 ? 'down' : '';
     return `<tr data-i="${i}">
       <td>${new Date(h.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' })}</td>
@@ -107,7 +111,7 @@ export function openPriceModal({ product, history, labels, showFactors = false }
       <td class="num">${num(h.demand_factor)}</td>
       <td class="num">${num(h.random_factor)}</td>` : ''}
       <td class="num price">${money.format(h.price)}</td>
-      <td class="num ${cls}">${delta >= 0 ? '+' : ''}${num(delta * 100, 1)} %</td>
+      <td class="num ${cls}">${delta == null ? '–' : `${delta >= 0 ? '+' : ''}${num(delta * 100, 1)} %`}</td>
     </tr>`;
   }).reverse().join('');
 

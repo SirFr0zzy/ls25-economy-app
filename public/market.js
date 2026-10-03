@@ -55,8 +55,16 @@ function render() {
   else renderCards(products);
 }
 
+// Veränderung zum vorherigen Preis (der Basispreis wird bewusst nicht ausgeliefert)
+function priceChange(p) {
+  const last = p.spark.at(-1);
+  const prev = last === p.price ? p.spark.at(-2) : last;
+  return prev ? p.price / prev - 1 : null;
+}
+
 function deltaInfo(p) {
-  const delta = p.base_price ? p.price / p.base_price - 1 : 0;
+  const delta = p.change;
+  if (delta == null) return { cls: '', text: '–' };
   return {
     cls: delta > 0.0001 ? 'up' : delta < -0.0001 ? 'down' : '',
     text: `${delta >= 0 ? '▲ +' : '▼ '}${num(delta * 100)} %`,
@@ -74,7 +82,7 @@ function renderCards(products) {
           ${p.hint ? `<span class="mc-hint ${hintClass(p)}">${esc(p.hint)}</span>` : ''}
         </span>
         <span class="mc-price">${money.format(p.price)}</span>
-        <span class="mc-delta ${d.cls}">${d.text} zum Normalpreis</span>
+        <span class="mc-delta ${d.cls}">${p.change == null ? 'Noch keine Veränderung' : `${d.text} seit letzter Änderung`}</span>
         <span class="mc-spark">${sparkline(p.spark)}</span>
       </button>`;
   }).join('') : '<p class="note">Noch keine Produkte.</p>';
@@ -98,6 +106,7 @@ function renderTable(products) {
 async function load() {
   try {
     market = await api('/api/public/market');
+    market.products.forEach((p) => (p.change = priceChange(p)));
     render();
   } catch (err) {
     toast(err.message);
