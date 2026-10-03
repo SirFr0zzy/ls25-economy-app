@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LS25 Wirtschaft</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>LS25 Wirtschaft</h1>
+    <div class="actions">
+      <a class="btn secondary" href="settings.html">Einstellungen</a>
+      <button id="btn-reroll" class="secondary">Preise neu würfeln</button>
+      <button id="btn-period">Wirtschaftsperiode wechseln</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <article class="card period" id="period-card">
+        <h2>Aktuelle Wirtschaftsperiode</h2>
+        <div class="period-name" id="period-name">–</div>
+        <dl class="kv">
+          <div><dt>Wirtschaftsfaktor</dt><dd id="period-factor">–</dd></div>
+          <div><dt>Spanne (min – max)</dt><dd id="period-range">–</dd></div>
+          <div><dt>Hintereinander</dt><dd id="period-streak">–</dd></div>
+        </dl>
+      </article>
+
+      <article class="card">
+        <h2>Chance für nächste Periode</h2>
+        <div id="probs" class="probs"></div>
+        <p class="note" id="probs-note"></p>
+      </article>
+
+      <article class="card">
+        <h2>Verlauf</h2>
+        <ol id="period-history" class="history"></ol>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Produkte</h2>
+        <form id="add-form" class="add-form">
+          <input name="name" placeholder="Produkt" required>
+          <input name="base_price" type="number" step="0.01" min="0" placeholder="Basispreis" required>
+          <button type="submit" class="secondary">Hinzufügen</button>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Produkt</th>
+              <th class="num">Basispreis</th>
+              <th class="num">WF</th>
+              <th class="num">Nachfrage</th>
+              <th class="num">Zufall</th>
+              <th class="num">Endpreis</th>
+              <th class="num">Δ</th>
+              <th>Trend</th>
+              <th>Hinweis</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="products"></tbody>
+        </table>
+      </div>
+      <p class="note">Endpreis = Basispreis × Wirtschaftsfaktor × Nachfragefaktor × Zufallsfaktor</p>
+    </section>
+  </main>
+
+  <dialog id="chart-modal" class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-kicker">Preisverlauf</h2>
+        <div class="modal-title" id="chart-title">–</div>
+      </div>
+      <button class="icon close" data-close title="Schließen">✕</button>
+    </div>
+    <div class="stats" id="chart-stats"></div>
+    <div class="chart" id="chart"></div>
+    <div class="chart-legend" id="chart-legend"></div>
+    <div class="table-wrap modal-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Zeitpunkt</th>
+            <th>Periode</th>
+            <th class="num">WF</th>
+            <th class="num">Nachfrage</th>
+            <th class="num">Zufall</th>
+            <th class="num">Preis</th>
+            <th class="num">Δ Basis</th>
+          </tr>
+        </thead>
+        <tbody id="chart-rows"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

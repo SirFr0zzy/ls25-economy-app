@@ -1,0 +1,201 @@
+import express from 'express';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { pool, tx } from './db.js';
+import {
+  PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
+  nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, finalPrice, rand2,
+} from './economy.js';
+
+// Startdaten aus prototyp.xlsx
+const SEED_PRODUCTS = [['Kleidung', 26265], ['Bier', 3657.5], ['Brot', 5017], ['Kuchen', 9850.5]];
+
+const app = express();
+app.use(express.json());
+app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+
+const currentPeriod = async (db) =>
+  (await db.query('SELECT * FROM periods ORDER BY id DESC LIMIT 1')).rows[0];
+
+// Gespeicherte Einstellungen über die Defaults legen (neue Felder bekommen so automatisch ihren Default)
+async function getConfig(db) {
+  const saved = (await db.query('SELECT config FROM settings WHERE id = 1')).rows[0]?.config ?? {};
+  return {
+    ...DEFAULT_CONFIG,
+    ...saved,
+    periods: { ...DEFAULT_CONFIG.periods, ...saved.periods },
+  };
+}
+
+async function insertPeriod(db, p) {
+  const { rows } = await db.query(
+    `INSERT INTO periods (type, min_factor, max_factor, economy_factor, streak)
+     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [p.type, p.min_factor, p.max_factor, p.economy_factor, p.streak],
+  );
+  return rows[0];
+}
+
+// Würfelt Nachfrage- und Zufallsfaktor aller Produkte neu und schreibt die Preishistorie.
+async function rerollProducts(db, period, productIds = null) {
+  const config = await getConfig(db);
+  const { rows: products } = await db.query(
+    productIds ? 'SELECT * FROM products WHERE id = ANY($1)' : 'SELECT * FROM products',
+    productIds ? [productIds] : [],
+  );
+  for (const p of products) {
+    const f = rollProductFactors(config);
+    await db.query(
+      `UPDATE products SET demand_factor = $2, random_factor = $3, hint = $4, updated_at = now()
+       WHERE id = $1`,
+      [p.id, f.demand_factor, f.random_factor, f.hint],
+    );
+    await db.query(
+      `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [p.id, period.id, period.economy_factor, f.demand_factor, f.random_factor,
+        finalPrice(p.base_price, period.economy_factor, f.demand_factor, f.random_factor)],
+    );
+  }
+}
+
+async function getState() {
+  const period = await currentPeriod(pool);
+  const config = await getConfig(pool);
+  const { rows: products } = await pool.query('SELECT * FROM products ORDER BY name');
+  const { rows: periods } = await pool.query('SELECT * FROM periods ORDER BY id DESC LIMIT 15');
+  const { rows: counts } = await pool.query('SELECT type, count(*)::int AS n FROM periods GROUP BY type');
+  const { rows: history } = await pool.query(
+    `SELECT product_id, price FROM (
+       SELECT product_id, price, id,
+              row_number() OVER (PARTITION BY product_id ORDER BY id DESC) AS rn
+       FROM price_history) h
+     WHERE rn <= 20 ORDER BY product_id, id`,
+  );
+  const sparkByProduct = {};
+  for (const h of history) (sparkByProduct[h.product_id] ??= []).push(h.price);
+
+  return {
+    config,
+    labels: PERIOD_LABELS,
+    period,
+    probabilities: nextPeriodProbabilities(period, config),
+    periodCounts: Object.fromEntries(counts.map((c) => [c.type, c.n])),
+    periods,
+    products: products.map((p) => ({
+      ...p,
+      price: finalPrice(p.base_price, period.economy_factor, p.demand_factor, p.random_factor),
+      spark: sparkByProduct[p.id] ?? [],
+    })),
+  };
+}
+
+const route = (fn) => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Produkt existiert bereits' });
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+app.get('/api/state', route(async (_req, res) => res.json(await getState())));
+
+// Neue Wirtschaftsperiode auslosen
+app.post('/api/period/next', route(async (_req, res) => {
+  await tx(async (db) => {
+    const period = await insertPeriod(db, drawNextPeriod(await currentPeriod(db), await getConfig(db)));
+    await rerollProducts(db, period);
+  });
+  res.json(await getState());
+}));
+
+// Preise innerhalb der aktuellen Periode neu würfeln (WF bleibt in min/max der Periode)
+app.post('/api/prices/reroll', route(async (_req, res) => {
+  await tx(async (db) => {
+    const cur = await currentPeriod(db);
+    const { rows } = await db.query(
+      'UPDATE periods SET economy_factor = $2 WHERE id = $1 RETURNING *',
+      [cur.id, rand2(cur.min_factor, cur.max_factor)],
+    );
+    await rerollProducts(db, rows[0]);
+  });
+  res.json(await getState());
+}));
+
+function parseProduct(body) {
+  const name = String(body.name ?? '').trim();
+  const basePrice = Number(body.base_price);
+  if (!name || !Number.isFinite(basePrice) || basePrice < 0) return null;
+  return { name, basePrice };
+}
+
+app.post('/api/products', route(async (req, res) => {
+  const p = parseProduct(req.body);
+  if (!p) return res.status(400).json({ error: 'Name und gültiger Basispreis erforderlich' });
+  await tx(async (db) => {
+    const { rows } = await db.query(
+      'INSERT INTO products (name, base_price) VALUES ($1, $2) RETURNING id', [p.name, p.basePrice]);
+    await rerollProducts(db, await currentPeriod(db), [rows[0].id]);
+  });
+  res.status(201).json(await getState());
+}));
+
+app.put('/api/products/:id', route(async (req, res) => {
+  const p = parseProduct(req.body);
+  if (!p) return res.status(400).json({ error: 'Name und gültiger Basispreis erforderlich' });
+  await pool.query(
+    'UPDATE products SET name = $2, base_price = $3, updated_at = now() WHERE id = $1',
+    [req.params.id, p.name, p.basePrice]);
+  res.json(await getState());
+}));
+
+app.delete('/api/products/:id', route(async (req, res) => {
+  await pool.query('DELETE FROM products WHERE id = $1', [req.params.id]);
+  res.json(await getState());
+}));
+
+app.get('/api/products/:id/history', route(async (req, res) => {
+  const { rows: [product] } = await pool.query('SELECT * FROM products WHERE id = $1', [req.params.id]);
+  if (!product) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  const { rows: history } = await pool.query(
+    `SELECT * FROM (
+       SELECT h.id, h.created_at, h.economy_factor, h.demand_factor, h.random_factor, h.price,
+              h.period_id, p.type AS period_type
+       FROM price_history h JOIN periods p ON p.id = h.period_id
+       WHERE h.product_id = $1 ORDER BY h.id DESC LIMIT 200) x
+     ORDER BY id`,
+    [product.id],
+  );
+  res.json({ product, history });
+}));
+
+app.get('/api/settings', route(async (_req, res) => {
+  res.json({ config: await getConfig(pool), defaults: DEFAULT_CONFIG, labels: PERIOD_LABELS });
+}));
+
+// Gilt ab der nächsten Auslosung bzw. dem nächsten Würfeln
+app.put('/api/settings', route(async (req, res) => {
+  const { config, error } = validateConfig(req.body);
+  if (error) return res.status(400).json({ error });
+  await pool.query(
+    `INSERT INTO settings (id, config) VALUES (1, $1)
+     ON CONFLICT (id) DO UPDATE SET config = EXCLUDED.config, updated_at = now()`,
+    [config]);
+  res.json({ config: await getConfig(pool), defaults: DEFAULT_CONFIG, labels: PERIOD_LABELS });
+}));
+
+// Schema anwenden; beim allerersten Start Startprodukte anlegen und mit einer normalen Periode beginnen
+await pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+await tx(async (db) => {
+  if (await currentPeriod(db)) return;
+  for (const [name, price] of SEED_PRODUCTS) {
+    await db.query('INSERT INTO products (name, base_price) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING', [name, price]);
+  }
+  const period = await insertPeriod(db, createPeriod('normal', await getConfig(db)));
+  await rerollProducts(db, period);
+});
+
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => console.log(`LS25 Wirtschaft läuft auf http://localhost:${port}`));
