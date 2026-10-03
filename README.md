@@ -84,7 +84,7 @@ Standard: 30 % planbar, 70 % Zufall (Einstellungen → Planbarkeit). Ohne Monats
 - **Nachfragefaktor** 0,90–1,10 und **Zufallsfaktor** 0,95–1,05 pro Produkt (wie in `prototyp.xlsx`).
 - **Periode wechseln**: zufällig, aber die aktuelle Periode hat für eine Wiederholung nur das Gewicht
   `0.5 ^ streak` (die anderen 1) – jede weitere Wiederholung wird also unwahrscheinlicher.
-- **Preise neu würfeln**: neuer WF innerhalb der Spanne der aktuellen Periode + neue Produktfaktoren.
+- **Preise neu würfeln**: neue Produktfaktoren (Nachfrage, Zufall, Hinweis); der WF bleibt gleich und ändert sich nur beim Periodenwechsel.
 
 Alle Spannen, der Wiederholungs-Faktor und die Hinweis-Logik sind unter **Einstellungen** (`/settings.html`)
 änderbar und werden in der Tabelle `settings` gespeichert (Standardwerte: `DEFAULT_CONFIG` in `src/economy.js`).

@@ -6,7 +6,7 @@ import { authRoutes, initAuth, requireAuth } from './auth.js';
 import { buildXlsx } from './xlsx.js';
 import {
   PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
-  nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, rollRandomFactor, finalPrice, rand2,
+  nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, rollRandomFactor, finalPrice,
 } from './economy.js';
 
 // Startdaten aus prototyp.xlsx
@@ -275,15 +275,10 @@ app.post('/api/period/next', route(async (_req, res) => {
   res.json(await getState());
 }));
 
-// Preise innerhalb der aktuellen Periode neu würfeln (WF bleibt in min/max der Periode)
+// Preise innerhalb der aktuellen Periode neu würfeln (WF bleibt unverändert, ändert sich nur beim Periodenwechsel)
 app.post('/api/prices/reroll', route(async (_req, res) => {
   await tx(async (db) => {
-    const cur = await currentPeriod(db);
-    const { rows } = await db.query(
-      'UPDATE periods SET economy_factor = $2 WHERE id = $1 RETURNING *',
-      [cur.id, rand2(cur.min_factor, cur.max_factor)],
-    );
-    await rerollProducts(db, rows[0]);
+    await rerollProducts(db, await currentPeriod(db));
   });
   res.json(await getState());
 }));
