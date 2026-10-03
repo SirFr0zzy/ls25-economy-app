@@ -1,5 +1,5 @@
 // Preisverlauf-Fenster (Diagramm + Datentabelle), genutzt von Markt- und Adminbereich.
-// showFactors = false blendet Wirtschafts-, Nachfrage- und Zufallsfaktor aus.
+// showFactors = false blendet Wirtschafts-, Nachfrage- und Zufallsfaktor aus, showCount die Anzahl der Datenpunkte.
 // Ohne product.base_price (Marktansicht) gibt es keine Basispreis-Linie, Δ bezieht sich dann auf den Vorpreis.
 import { renderPriceChart } from './chart.js';
 
@@ -72,9 +72,9 @@ function draw() {
 }
 
 /**
- * @param {{ product: object, history: object[], labels: Record<string,string>, showFactors?: boolean }} opts
+ * @param {{ product: object, history: object[], labels: Record<string,string>, showFactors?: boolean, showCount?: boolean }} opts
  */
-export function openPriceModal({ product, history, labels, showFactors = false }) {
+export function openPriceModal({ product, history, labels, showFactors = false, showCount = false }) {
   if (!modal) build();
   current = { product, history, labels };
   const prices = history.map((h) => h.price);
@@ -86,7 +86,7 @@ export function openPriceModal({ product, history, labels, showFactors = false }
     ['Aktuell', prices.at(-1)], ...(hasBase ? [['Basis', product.base_price]] : []),
     ['Minimum', Math.min(...prices)], ['Maximum', Math.max(...prices)], ['Durchschnitt', avg],
   ].map(([k, v]) => `<dl class="stat"><dt>${k}</dt><dd>${prices.length ? money.format(v) : '–'}</dd></dl>`).join('')
-    + `<dl class="stat"><dt>Datenpunkte</dt><dd>${prices.length}</dd></dl>`;
+    + (showCount ? `<dl class="stat"><dt>Datenpunkte</dt><dd>${prices.length}</dd></dl>` : '');
 
   q('[data-legend]').innerHTML =
     '<span><span class="sw line"></span>Preis</span>'
