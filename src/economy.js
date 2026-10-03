@@ -69,12 +69,20 @@ export function validateConfig(input) {
   return errors.length ? { error: errors.join('\n') } : { config };
 }
 
-// Wie RANDBETWEEN(a*100, b*100)/100 im Sheet: auf 2 Nachkommastellen
-export function rand2(min, max) {
-  const lo = Math.round(min * 100);
-  const hi = Math.round(max * 100);
-  return (lo + Math.floor(Math.random() * (hi - lo + 1))) / 100;
+// Zufallswert zwischen min und max (inklusive) auf `decimals` Nachkommastellen
+export function randDec(min, max, decimals) {
+  const f = 10 ** decimals;
+  const lo = Math.round(min * f);
+  const hi = Math.round(max * f);
+  return (lo + Math.floor(Math.random() * (hi - lo + 1))) / f;
 }
+
+// Wie RANDBETWEEN(a*100, b*100)/100 im Sheet: auf 2 Nachkommastellen
+export const rand2 = (min, max) => randDec(min, max, 2);
+
+// Zufallsfaktor auf 3 Nachkommastellen, damit Produkte selten denselben Wert bekommen
+// (bei 0,95–1,05 sonst nur 11 mögliche Werte)
+export const rollRandomFactor = (config) => randDec(...config.randomRange, 3);
 
 export function nextPeriodProbabilities(current, config) {
   const weights = Object.keys(PERIOD_LABELS).map((type) => [
@@ -106,7 +114,7 @@ export function createPeriod(type, config, streak = 1) {
 
 export function rollProductFactors(config) {
   const demand = rand2(...config.demandRange);
-  const random = rand2(...config.randomRange);
+  const random = rollRandomFactor(config);
   let hint = null;
   if (Math.random() < config.hintChance) {
     if (demand < 1 - config.hintThreshold) hint = 'Geringe Nachfrage';

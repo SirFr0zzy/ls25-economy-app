@@ -10,7 +10,7 @@ const num = (v, d = 2) => Number(v).toLocaleString('de-DE', { minimumFractionDig
 const format = {
   money: (v) => money.format(v),
   moneyShort: (v) => moneyShort.format(v),
-  num: (v) => num(v),
+  num: (v, d) => num(v, d),
   date: (d) => new Date(d).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
 };
 
@@ -129,7 +129,7 @@ function renderContent() {
       ${showFactors ? `
       <td class="num">${num(h.economy_factor)}</td>
       <td class="num">${num(h.demand_factor)}</td>
-      <td class="num">${num(h.random_factor)}</td>` : ''}
+      <td class="num">${num(h.random_factor, 3)}</td>` : ''}
       <td class="num price">${money.format(h.price)}</td>
       <td class="num ${cls}">${delta == null ? '–' : `${delta >= 0 ? '+' : ''}${num(delta * 100, 1)} %`}</td>
     </tr>`;

@@ -5,7 +5,7 @@ import { pool, tx } from './db.js';
 import { authRoutes, initAuth, requireAuth } from './auth.js';
 import {
   PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
-  nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, finalPrice, rand2,
+  nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, rollRandomFactor, finalPrice, rand2,
 } from './economy.js';
 
 // Startdaten aus prototyp.xlsx
@@ -311,6 +311,25 @@ app.put('/api/products/:id', route(async (req, res) => {
   await pool.query(
     'UPDATE products SET name = $2, base_price = $3, updated_at = now() WHERE id = $1',
     [req.params.id, p.name, p.basePrice]);
+  res.json(await getState());
+}));
+
+// Nur den Zufallsfaktor eines Produkts neu würfeln (Nachfrage und Hinweis bleiben)
+app.post('/api/products/:id/reroll-random', route(async (req, res) => {
+  const found = await tx(async (db) => {
+    const { rows: [p] } = await db.query('SELECT * FROM products WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!p) return false;
+    const period = await currentPeriod(db);
+    const random = rollRandomFactor(await getConfig(db));
+    await db.query('UPDATE products SET random_factor = $2, updated_at = now() WHERE id = $1', [p.id, random]);
+    await db.query(
+      `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [p.id, period.id, period.economy_factor, p.demand_factor, random,
+        finalPrice(effectiveBase(p, await currentGameMonth()), period.economy_factor, p.demand_factor, random)]);
+    return true;
+  });
+  if (!found) return res.status(404).json({ error: 'Produkt nicht gefunden' });
   res.json(await getState());
 }));
 

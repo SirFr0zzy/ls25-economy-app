@@ -101,7 +101,10 @@ function render() {
             ? `<span class="mp-badge" title="Monatspreis${state.gameMonth ? ` für ${MONTH_NAMES[state.gameMonth - 1]}` : ''} aktiv – normaler Basispreis ${money.format(p.base_price)}">${state.gameMonth ? MONTH_NAMES[state.gameMonth - 1].slice(0, 3) : 'Monat'}</span>` : ''}`}</td>
         <td class="num">${num(period.economy_factor)}</td>
         <td class="num">${num(p.demand_factor)}</td>
-        <td class="num">${num(p.random_factor)}</td>
+        <td class="num zf-cell">${num(p.random_factor, 3)}${editing ? '' : `
+          <button class="icon dice" data-act="reroll-zf" title="Zufallsfaktor von „${esc(p.name)}“ neu würfeln" aria-label="Zufallsfaktor neu würfeln">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="5.5" r="1.1" fill="currentColor"/><circle cx="10.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/></svg>
+          </button>`}</td>
         <td class="num price">${money.format(p.price)}</td>
         <td class="num ${cls}">${delta >= 0 ? '+' : ''}${num(delta * 100, 1)} %</td>
         <td>${p.spark.length > 1
@@ -160,6 +163,14 @@ $('#products').addEventListener('click', async (e) => {
 
   switch (btn.dataset.act) {
     case 'chart': openChart(id); break;
+    case 'reroll-zf': {
+      const before = state.products.find((p) => p.id === id)?.random_factor;
+      if (await run(() => api(`/api/products/${id}/reroll-random`, { method: 'POST' }), btn)) {
+        const after = state.products.find((p) => p.id === id)?.random_factor;
+        toast(`${name}: Zufallsfaktor ${num(before, 3)} → ${num(after, 3)}`);
+      }
+      break;
+    }
     case 'monthly':
       openMonthlyPrices({
         product: state.products.find((p) => p.id === id),

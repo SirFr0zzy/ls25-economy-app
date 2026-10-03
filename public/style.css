@@ -398,3 +398,9 @@ button.icon svg { vertical-align: -2px; }
 .switch input:checked + span::after { transform: translateX(18px); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 input:disabled { opacity: .5; }
+
+/* Zufallsfaktor pro Produkt neu würfeln */
+td.zf-cell { white-space: nowrap; }
+button.icon.dice { padding: 2px 4px; margin-left: 2px; }
+button.icon.dice:hover { color: var(--accent); }
+button.icon.dice:disabled { opacity: .4; }
