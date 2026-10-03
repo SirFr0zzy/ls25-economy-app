@@ -63,7 +63,6 @@ function render() {
   $('#period-card').style.setProperty('--period-color', periodColor(period.type));
   $('#period-name').textContent = labels[period.type];
   $('#period-factor').textContent = num(period.economy_factor);
-  $('#period-range').textContent = `${num(period.min_factor)} – ${num(period.max_factor)}`;
   $('#period-streak').textContent = `${period.streak}×`;
   $('#period-auto').textContent = autoPeriodText(state.autoPeriod);
   const planned = Math.round(config.plannedShare * 100);
