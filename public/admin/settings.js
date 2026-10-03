@@ -157,9 +157,6 @@ function renderScale(config) {
   $('#scale-axis').innerHTML = Array.from({ length: steps + 1 }, (_, i) => axis[0] + i * 0.1)
     .filter((_, i) => i % every === 0)
     .map((v) => `<span style="left:${axisPos(v)}%">${num(v, 1)}</span>`).join('');
-  $('#scale-help').textContent = valid
-    ? `Krise: ${num(scale[0])} – ${num(scale[1])} · Normal: ${num(scale[1])} – ${num(scale[2])} · Boom: ${num(scale[2])} – ${num(scale[3])}`
-    : '';
 }
 
 function update() {
