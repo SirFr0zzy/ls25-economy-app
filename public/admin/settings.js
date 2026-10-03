@@ -83,7 +83,7 @@ function validate(config) {
   invalid.push(...checkRange('demandRange', config.demandRange, 'Nachfragefaktor', errors));
   invalid.push(...checkRange('randomRange', config.randomRange, 'Zufallsfaktor', errors));
   for (const [key, label, min] of [['repeatDecay', 'Wiederholungs-Faktor', 0.0001],
-    ['hintChance', 'Hinweis-Chance', 0], ['hintThreshold', 'Hinweis-Schwelle', 0]]) {
+    ['hintChance', 'Hinweis-Chance', 0], ['hintThreshold', 'Hinweis-Schwelle', 0], ['plannedShare', 'Planbarer Anteil', 0]]) {
     if (!(config[key] >= min && config[key] <= 1)) {
       errors.push(`${label}: Wert außerhalb des gültigen Bereichs`);
       invalid.push(key);
@@ -147,6 +147,17 @@ function update() {
     const chances = [1, 2, 3].map((k) => `${Math.round((d ** k / (d ** k + 2)) * 100)} %`);
     $('#decay-help').textContent =
       `Chance, dass dieselbe Periode direkt nochmal kommt: ${chances.join(' → ')} (nach 1×, 2×, 3× hintereinander). 1 = keine Abschwächung.`;
+  }
+
+  // Mögliche Preisspanne relativ zum Monatspreis (Krise-Minimum bis Boom-Maximum)
+  const s = config.plannedShare;
+  if (s >= 0 && s <= 1) {
+    const lowF = config.periods.krise.minRange[0] * config.demandRange[0] * config.randomRange[0];
+    const highF = config.periods.boom.maxRange[1] * config.demandRange[1] * config.randomRange[1];
+    const pctOf = (f) => Math.round((s + (1 - s) * f) * 100);
+    $('#planned-help').textContent = Number.isFinite(lowF) && Number.isFinite(highF)
+      ? `${Math.round(s * 100)} % planbar, ${Math.round((1 - s) * 100)} % Zufall → Preise liegen zwischen ${pctOf(lowF)} % und ${pctOf(highF)} % des Monatspreises (bei 0 % planbar: ${Math.round(lowF * 100)} % bis ${Math.round(highF * 100)} %).`
+      : '';
   }
 
   $('#autoPeriodMonths').disabled = !config.autoPeriodEnabled;

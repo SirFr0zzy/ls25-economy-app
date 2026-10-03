@@ -66,6 +66,8 @@ function render() {
   $('#period-range').textContent = `${num(period.min_factor)} – ${num(period.max_factor)}`;
   $('#period-streak').textContent = `${period.streak}×`;
   $('#period-auto').textContent = autoPeriodText(state.autoPeriod);
+  const planned = Math.round(config.plannedShare * 100);
+  $('#formula-note').textContent = `Endpreis = Monatspreis × (${planned} % + ${100 - planned} % × Wirtschaftsfaktor × Nachfragefaktor × Zufallsfaktor) – ohne Monatspreise gilt der Basispreis`;
 
   $('#probs').innerHTML = Object.entries(probabilities).map(([type, p]) => `
     <div class="prob-row">

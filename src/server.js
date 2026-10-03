@@ -163,7 +163,7 @@ async function rerollProducts(db, period, productIds = null) {
       `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [p.id, period.id, period.economy_factor, f.demand_factor, f.random_factor,
-        finalPrice(effectiveBase(p, month), period.economy_factor, f.demand_factor, f.random_factor)],
+        finalPrice(effectiveBase(p, month), period.economy_factor, f.demand_factor, f.random_factor, config.plannedShare)],
     );
   }
 }
@@ -207,7 +207,7 @@ async function getState() {
     products: products.map((p) => ({
       ...p,
       effective_base: effectiveBase(p, month),
-      price: finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor),
+      price: finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor, config.plannedShare),
       spark: sparkByProduct[p.id] ?? [],
     })),
   };
@@ -320,13 +320,14 @@ app.post('/api/products/:id/reroll-random', route(async (req, res) => {
     const { rows: [p] } = await db.query('SELECT * FROM products WHERE id = $1 FOR UPDATE', [req.params.id]);
     if (!p) return false;
     const period = await currentPeriod(db);
-    const random = rollRandomFactor(await getConfig(db));
+    const config = await getConfig(db);
+    const random = rollRandomFactor(config);
     await db.query('UPDATE products SET random_factor = $2, updated_at = now() WHERE id = $1', [p.id, random]);
     await db.query(
       `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [p.id, period.id, period.economy_factor, p.demand_factor, random,
-        finalPrice(effectiveBase(p, await currentGameMonth()), period.economy_factor, p.demand_factor, random)]);
+        finalPrice(effectiveBase(p, await currentGameMonth()), period.economy_factor, p.demand_factor, random, config.plannedShare)]);
     return true;
   });
   if (!found) return res.status(404).json({ error: 'Produkt nicht gefunden' });
@@ -384,13 +385,14 @@ app.delete('/api/history', route(async (_req, res) => {
     const { rows: [period] } = await db.query(
       'UPDATE periods SET streak = 1, started_at = now() WHERE id = $1 RETURNING *', [cur.id]);
     const month = await currentGameMonth();
+    const { plannedShare } = await getConfig(db);
     const { rows: products } = await db.query('SELECT * FROM products');
     for (const p of products) {
       await db.query(
         `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [p.id, period.id, period.economy_factor, p.demand_factor, p.random_factor,
-          finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor)]);
+          finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor, plannedShare)]);
     }
   });
   res.status(204).end();

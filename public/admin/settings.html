@@ -80,6 +80,21 @@
       </section>
 
       <section class="card">
+        <h2>Planbarkeit</h2>
+        <p class="lead">
+          Endpreis = Monatspreis × (planbarer Anteil + Zufallsanteil × Wirtschafts- × Nachfrage- × Zufallsfaktor).
+          Der planbare Anteil ist immer genau der Monatspreis (ohne Monatspreise: der Basispreis).
+        </p>
+        <div class="fields">
+          <div class="field">
+            <label for="plannedShare">Planbarer Anteil</label>
+            <div><input id="plannedShare" type="number" step="5" min="0" max="100" data-path="plannedShare" data-percent><span class="unit">%</span></div>
+            <span class="help" id="planned-help"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>Automatischer Periodenwechsel</h2>
         <p class="lead">
           Wechselt die Wirtschaftsperiode automatisch, sobald im Spiel die eingestellte Anzahl an Monaten vergangen ist.

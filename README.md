@@ -75,7 +75,9 @@ Alternativ läuft die App auch auf Plattformen wie Railway oder Render: dort `DA
 
 ## Wie die Preise entstehen
 
-**Endpreis = Basispreis × Wirtschaftsfaktor × Nachfragefaktor × Zufallsfaktor**
+**Endpreis = Monatspreis × (planbarer Anteil + Zufallsanteil × Wirtschaftsfaktor × Nachfragefaktor × Zufallsfaktor)**
+
+Standard: 30 % planbar, 70 % Zufall (Einstellungen → Planbarkeit). Ohne Monatspreise gilt der Basispreis.
 
 - **Wirtschaftsfaktor (WF)** – global. Jede Wirtschaftsperiode (Krise / Normal / Boom) bekommt beim Auslosen
   ein zufälliges min/max aus ihrem Band; der WF liegt zufällig dazwischen.

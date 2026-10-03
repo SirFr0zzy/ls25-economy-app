@@ -18,6 +18,8 @@ export const DEFAULT_CONFIG = {
   // Hinweis-Logik aus prototyp.xlsx: in 20 % der Fälle wird eine Nachfrage > ±2,5 % gemeldet
   hintChance: 0.2,
   hintThreshold: 0.025,
+  // Planbarer Anteil: so viel vom Endpreis ist fest der (Monats-)Basispreis, der Rest ist Zufall
+  plannedShare: 0.3,
   // Automatischer Periodenwechsel nach N Spielmonaten (braucht die Spielzeit über die Bridge)
   autoPeriodEnabled: false,
   autoPeriodMonths: 3,
@@ -59,6 +61,7 @@ export function validateConfig(input) {
     repeatDecay: fraction(input?.repeatDecay, 'Wiederholungs-Faktor'),
     hintChance: fraction(input?.hintChance, 'Hinweis-Chance'),
     hintThreshold: fraction(input?.hintThreshold, 'Hinweis-Schwelle'),
+    plannedShare: fraction(input?.plannedShare, 'Planbarer Anteil'),
     autoPeriodEnabled: input?.autoPeriodEnabled === true,
     autoPeriodMonths: Number(input?.autoPeriodMonths),
   };
@@ -123,6 +126,9 @@ export function rollProductFactors(config) {
   return { demand_factor: demand, random_factor: random, hint };
 }
 
-export function finalPrice(basePrice, economy, demand, random) {
-  return Math.round(basePrice * economy * demand * random * 100) / 100;
+// Endpreis = Basis × (planbar + (1 − planbar) × WF × NF × ZF)
+// plannedShare = fester Anteil des (Monats-)Basispreises, der Rest schwankt mit den Faktoren
+export function finalPrice(basePrice, economy, demand, random, plannedShare = 0) {
+  const factor = plannedShare + (1 - plannedShare) * economy * demand * random;
+  return Math.round(basePrice * factor * 100) / 100;
 }
