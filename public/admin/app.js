@@ -102,15 +102,28 @@ function render() {
 }
 
 $('#btn-period').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (!(await confirmDialog({
+    title: 'Wirtschaftsperiode wechseln?',
+    message: 'Es wird eine neue Periode ausgelost und alle Preise werden neu berechnet.',
+    confirmLabel: 'Periode wechseln',
+  }))) return;
   const before = state?.period.type;
-  if (await run(() => api('/api/period/next', { method: 'POST' }), e.currentTarget)) {
+  if (await run(() => api('/api/period/next', { method: 'POST' }), btn)) {
     const label = state.labels[state.period.type];
     toast(before === state.period.type ? `${label} hält an!` : `Neue Wirtschaftsperiode: ${label}`);
   }
 });
 
-$('#btn-reroll').addEventListener('click', (e) =>
-  run(() => api('/api/prices/reroll', { method: 'POST' }), e.currentTarget));
+$('#btn-reroll').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (!(await confirmDialog({
+    title: 'Preise neu würfeln?',
+    message: 'Wirtschafts-, Nachfrage- und Zufallsfaktor werden innerhalb der aktuellen Periode neu gewürfelt.',
+    confirmLabel: 'Neu würfeln',
+  }))) return;
+  run(() => api('/api/prices/reroll', { method: 'POST' }), btn);
+});
 
 $('#add-form').addEventListener('submit', async (e) => {
   e.preventDefault();
