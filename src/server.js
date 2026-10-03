@@ -2,6 +2,7 @@ import express from 'express';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool, tx } from './db.js';
+import { authRoutes, requireAuth } from './auth.js';
 import {
   PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
   nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, finalPrice, rand2,
@@ -11,7 +12,20 @@ import {
 const SEED_PRODUCTS = [['Kleidung', 26265], ['Bier', 3657.5], ['Brot', 5017], ['Kuchen', 9850.5]];
 
 const app = express();
+app.set('trust proxy', 1); // hinter Caddy: echte Client-IP und HTTPS erkennen
+app.disable('x-powered-by');
 app.use(express.json());
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
+});
+authRoutes(app);
+app.use(requireAuth);
 app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 
 const currentPeriod = async (db) =>

@@ -1,3 +1,5 @@
+import { api, confirmDialog, toast } from './ui.js';
+
 const $ = (sel) => document.querySelector(sel);
 const form = $('#settings-form');
 const num = (v, d = 2) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -6,13 +8,6 @@ let defaults = null;
 let labels = null;
 let saved = null;
 
-function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => (el.hidden = true), 2500);
-}
 
 // --- Formular <-> Konfiguration über data-path ("periods.krise.minRange.0") ---
 
@@ -158,8 +153,7 @@ function applyResponse(data) {
 }
 
 async function load() {
-  const res = await fetch('/api/settings');
-  applyResponse(await res.json());
+  applyResponse(await api('/api/settings'));
   buildPeriodRows();
   fillForm(saved);
 }
@@ -171,24 +165,15 @@ form.addEventListener('submit', async (e) => {
   const btn = form.querySelector('[type=submit]');
   btn.disabled = true;
   try {
-    const res = await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(readForm()),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      $('#errors').textContent = data.error;
-      return;
-    }
-    applyResponse(data);
+    applyResponse(await api('/api/settings', { method: 'PUT', body: readForm() }));
     fillForm(saved);
     toast('Gespeichert – gilt ab dem nächsten Würfeln bzw. der nächsten Periode');
   } catch (err) {
-    toast(err.message);
-  } finally {
     update();
+    $('#errors').textContent = err.message;
+    return;
   }
+  update();
 });
 
 $('#btn-defaults').addEventListener('click', () => {
@@ -197,12 +182,16 @@ $('#btn-defaults').addEventListener('click', () => {
 });
 
 $('#btn-clear-history').addEventListener('click', async (e) => {
-  if (!confirm('Gesamten Preis- und Periodenverlauf wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
   const btn = e.currentTarget;
+  if (!(await confirmDialog({
+    title: 'Verlauf löschen?',
+    message: 'Der gesamte Preis- und Periodenverlauf wird gelöscht. Das kann nicht rückgängig gemacht werden.',
+    confirmLabel: 'Verlauf löschen',
+    danger: true,
+  }))) return;
   btn.disabled = true;
   try {
-    const res = await fetch('/api/history', { method: 'DELETE' });
-    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    await api('/api/history', { method: 'DELETE' });
     toast('Verlauf gelöscht');
   } catch (err) {
     toast(err.message);

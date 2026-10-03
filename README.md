@@ -1,10 +1,55 @@
 # LS25 Wirtschaftssimulator (Prototyp)
 
+## Starten
+
+Alles in Docker (App + Datenbank):
+
+```bash
+cp .env.example .env   # Passwort, APP_PIN und SESSION_SECRET setzen
+npm run docker:up      # baut und startet → http://localhost:3000
+```
+
+Lokale Entwicklung (nur die DB in Docker, App mit Auto-Reload):
+
 ```bash
 npm install
-npm run db:up     # PostgreSQL in Docker (Zugangsdaten aus .env)
-npm start         # http://localhost:3000
+npm run db:up
+npm run dev
 ```
+
+Die Seite ist per **PIN** geschützt (`APP_PIN` in `.env`, 4–8 Ziffern). Nach 5 Fehlversuchen ist der Login
+für 5 Minuten gesperrt. Eine Anmeldung gilt 30 Tage; PIN ändern meldet alle Geräte ab.
+
+## Deployment auf einem Server (VPS)
+
+Voraussetzungen: Docker installiert, eine Domain mit A-Record auf die Server-IP, Ports 80 und 443 offen.
+
+```bash
+git clone https://github.com/SirFr0zzy/ls25-economy-app.git && cd ls25-economy-app
+cp .env.example .env
+# .env anpassen:
+#   POSTGRES_PASSWORD → openssl rand -hex 16
+#   SESSION_SECRET    → openssl rand -hex 32
+#   APP_PIN           → eigene PIN
+#   DOMAIN            → z. B. wirtschaft.meinedomain.de
+docker compose --profile proxy up -d --build
+```
+
+Caddy holt automatisch ein HTTPS-Zertifikat. App und Datenbank sind nur intern bzw. über `127.0.0.1` erreichbar,
+öffentlich ist nur Caddy auf 80/443.
+
+Update: `git pull && docker compose --profile proxy up -d --build`
+
+Backup der Datenbank:
+
+```bash
+docker compose exec db pg_dump -U ls25 ls25_wirtschaft > backup.sql
+```
+
+Alternativ läuft die App auch auf Plattformen wie Railway oder Render: dort `DATABASE_URL`, `APP_PIN` und
+`SESSION_SECRET` als Umgebungsvariablen setzen, das `Dockerfile` wird automatisch erkannt.
+
+## Wie die Preise entstehen
 
 **Endpreis = Basispreis × Wirtschaftsfaktor × Nachfragefaktor × Zufallsfaktor**
 

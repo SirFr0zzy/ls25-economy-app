@@ -1,4 +1,5 @@
 import { renderPriceChart } from './chart.js';
+import { api, confirmDialog, toast } from './ui.js';
 
 const $ = (sel) => document.querySelector(sel);
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -8,25 +9,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 
 let state = null;
 let editingId = null;
-
-async function api(path, options = {}) {
-  const res = await fetch(path, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || res.statusText);
-  return data;
-}
-
-function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => (el.hidden = true), 2500);
-}
 
 async function run(action, button) {
   if (button) button.disabled = true;
@@ -149,7 +131,12 @@ $('#products').addEventListener('click', async (e) => {
       break;
     }
     case 'delete':
-      if (confirm(`„${name}“ wirklich löschen?`)) await run(() => api(`/api/products/${id}`, { method: 'DELETE' }));
+      if (await confirmDialog({
+        title: `„${name}“ löschen?`,
+        message: 'Das Produkt und sein gesamter Preisverlauf werden entfernt.',
+        confirmLabel: 'Löschen',
+        danger: true,
+      })) await run(() => api(`/api/products/${id}`, { method: 'DELETE' }));
       break;
   }
 });

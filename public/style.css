@@ -213,3 +213,54 @@ input.invalid { border-color: var(--down); }
 .card.danger { border-color: color-mix(in srgb, var(--down) 45%, var(--border)); }
 button.danger-btn { background: transparent; color: var(--down); border-color: var(--down); }
 button.danger-btn:hover { background: var(--down); color: var(--surface); }
+
+/* Bestätigungsdialog */
+dialog.confirm {
+  width: min(400px, calc(100vw - 32px)); padding: 22px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .18);
+}
+dialog.confirm::backdrop { background: rgb(0 0 0 / .45); }
+dialog.confirm[open] { animation: pop .14s ease-out; }
+.confirm-title { margin: 0 0 6px; font-size: 17px; }
+.confirm-message { margin: 0; color: var(--muted); }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+button.danger-fill { background: var(--down); border-color: var(--down); color: #fff; }
+@keyframes pop { from { opacity: 0; transform: scale(.97); } }
+
+/* Login */
+body.login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+.login { width: 100%; max-width: 360px; }
+.login-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 36px 28px 28px; text-align: center;
+  box-shadow: 0 10px 40px rgb(0 0 0 / .06);
+}
+.login-mark {
+  width: 44px; height: 44px; margin: 0 auto 14px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+}
+.login h1 { font-size: 20px; margin: 0; }
+.login-sub { margin: 4px 0 22px; color: var(--muted); }
+.pin { display: flex; justify-content: center; gap: 10px; }
+.pin input {
+  width: 46px; height: 56px; padding: 0; text-align: center;
+  font-size: 22px; font-weight: 700; border-radius: 10px; border-width: 1.5px;
+  caret-color: var(--accent); transition: border-color .15s, box-shadow .15s;
+}
+.pin input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.pin input.filled { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.pin input:disabled { opacity: .5; }
+.login-msg { min-height: 20px; margin: 16px 0 0; font-size: 14px; color: var(--down); font-weight: 600; }
+.login-card.shake { animation: shake .35s; }
+.login-card.success .pin input { border-color: var(--up); }
+@keyframes shake {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+@media (max-width: 380px) {
+  .pin { gap: 6px; }
+  .pin input { width: 40px; height: 50px; }
+}

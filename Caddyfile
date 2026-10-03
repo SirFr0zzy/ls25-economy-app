@@ -1,0 +1,6 @@
+# HTTPS-Zertifikat wird automatisch über Let's Encrypt geholt.
+# Voraussetzung: DOMAIN in .env zeigt per DNS (A-Record) auf diesen Server, Ports 80/443 offen.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
