@@ -329,3 +329,7 @@ tr.clickable:hover td, tr.clickable:focus-visible td { background: var(--bg); }
 tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 tr.clickable:hover svg.spark path { stroke: var(--accent); }
 .mt-name { font-weight: 600; }
+
+/* Zeitraum im Preisverlauf */
+.segmented.range { margin-top: 12px; }
+.modal[aria-busy="true"] .chart, .modal[aria-busy="true"] .modal-table { opacity: .5; transition: opacity .15s; }

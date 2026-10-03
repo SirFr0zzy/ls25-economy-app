@@ -128,17 +128,28 @@ app.get('/api/public/market', route(async (_req, res) => {
   });
 }));
 
+// Preisverlauf eines Produkts für einen Zeitraum (24h/7d/30d/all), chronologisch, höchstens HISTORY_LIMIT Punkte
+const HISTORY_RANGES = { '24h': '24 hours', '7d': '7 days', '30d': '30 days', all: null };
+const HISTORY_LIMIT = 1000;
+
+async function loadHistory(productId, range, columns) {
+  const interval = HISTORY_RANGES[range] ?? null;
+  const { rows } = await pool.query(
+    `SELECT * FROM (
+       SELECT h.id, ${columns}, p.type AS period_type
+       FROM price_history h JOIN periods p ON p.id = h.period_id
+       WHERE h.product_id = $1 AND ($2::interval IS NULL OR h.created_at >= now() - $2::interval)
+       ORDER BY h.id DESC LIMIT ${HISTORY_LIMIT}) x
+     ORDER BY id`,
+    [productId, interval],
+  );
+  return rows;
+}
+
 app.get('/api/public/products/:id/history', route(async (req, res) => {
   const { rows: [product] } = await pool.query('SELECT id, name FROM products WHERE id = $1', [req.params.id]);
   if (!product) return res.status(404).json({ error: 'Produkt nicht gefunden' });
-  const { rows: history } = await pool.query(
-    `SELECT * FROM (
-       SELECT h.id, h.created_at, h.price, h.period_id, p.type AS period_type
-       FROM price_history h JOIN periods p ON p.id = h.period_id
-       WHERE h.product_id = $1 ORDER BY h.id DESC LIMIT 200) x
-     ORDER BY id`,
-    [product.id],
-  );
+  const history = await loadHistory(product.id, req.query.range, 'h.created_at, h.price, h.period_id');
   res.json({ product, history: history.map(({ id, ...h }) => h), labels: PERIOD_LABELS });
 }));
 
@@ -203,15 +214,8 @@ app.delete('/api/products/:id', route(async (req, res) => {
 app.get('/api/products/:id/history', route(async (req, res) => {
   const { rows: [product] } = await pool.query('SELECT * FROM products WHERE id = $1', [req.params.id]);
   if (!product) return res.status(404).json({ error: 'Produkt nicht gefunden' });
-  const { rows: history } = await pool.query(
-    `SELECT * FROM (
-       SELECT h.id, h.created_at, h.economy_factor, h.demand_factor, h.random_factor, h.price,
-              h.period_id, p.type AS period_type
-       FROM price_history h JOIN periods p ON p.id = h.period_id
-       WHERE h.product_id = $1 ORDER BY h.id DESC LIMIT 200) x
-     ORDER BY id`,
-    [product.id],
-  );
+  const history = await loadHistory(product.id, req.query.range,
+    'h.created_at, h.economy_factor, h.demand_factor, h.random_factor, h.price, h.period_id');
   res.json({ product, history });
 }));
 

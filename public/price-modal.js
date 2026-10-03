@@ -2,6 +2,7 @@
 // showFactors = false blendet Wirtschafts-, Nachfrage- und Zufallsfaktor aus, showCount die Anzahl der Datenpunkte.
 // Ohne product.base_price (Marktansicht) gibt es keine Basispreis-Linie, Δ bezieht sich dann auf den Vorpreis.
 import { renderPriceChart } from './chart.js';
+import { toast } from './ui.js';
 
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const moneyShort = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -30,6 +31,9 @@ function build() {
       </div>
       <button class="icon close" data-close title="Schließen">✕</button>
     </div>
+    <div class="segmented range" role="group" aria-label="Zeitraum" data-range>
+      ${RANGES.map(([k, label]) => `<button type="button" data-r="${k}" aria-pressed="false">${label}</button>`).join('')}
+    </div>
     <div class="stats" data-stats></div>
     <div class="chart" data-chart></div>
     <div class="chart-legend" data-legend></div>
@@ -42,6 +46,13 @@ function build() {
   document.body.appendChild(modal);
 
   q('[data-close]').addEventListener('click', () => modal.close());
+  q('[data-range]').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-r]');
+    if (!btn || btn.dataset.r === range) return;
+    range = btn.dataset.r;
+    try { localStorage.setItem(RANGE_KEY, range); } catch { /* egal */ }
+    loadRange().catch((err) => toast(err.message));
+  });
   modal.addEventListener('click', (e) => {
     if (e.target !== modal) return;
     const r = modal.getBoundingClientRect();
@@ -71,17 +82,26 @@ function draw() {
   });
 }
 
-/**
- * @param {{ product: object, history: object[], labels: Record<string,string>, showFactors?: boolean, showCount?: boolean }} opts
- */
-export function openPriceModal({ product, history, labels, showFactors = false, showCount = false }) {
-  if (!modal) build();
-  current = { product, history, labels };
+const RANGES = [['24h', '24 Std'], ['7d', '7 Tage'], ['30d', '30 Tage'], ['all', 'Alle']];
+const RANGE_KEY = 'ls25.chartRange';
+let range = 'all';
+try {
+  const saved = localStorage.getItem(RANGE_KEY);
+  if (RANGES.some(([k]) => k === saved)) range = saved;
+} catch { /* Standard */ }
+
+let options = null; // { load, labels, showFactors, showCount }
+let requestId = 0;
+
+function renderContent() {
+  const { product, history, labels } = current;
+  const { showFactors, showCount } = options;
   const prices = history.map((h) => h.price);
   const hasBase = product.base_price != null;
   const avg = prices.reduce((a, b) => a + b, 0) / (prices.length || 1);
 
   q('[data-title]').textContent = product.name;
+  q('[data-range]').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === range)));
   q('[data-stats]').innerHTML = [
     ['Aktuell', prices.at(-1)], ...(hasBase ? [['Basis', product.base_price]] : []),
     ['Minimum', Math.min(...prices)], ['Maximum', Math.max(...prices)], ['Durchschnitt', avg],
@@ -115,6 +135,32 @@ export function openPriceModal({ product, history, labels, showFactors = false, 
     </tr>`;
   }).reverse().join('');
 
-  modal.showModal();
   draw();
+}
+
+// Lädt den Verlauf für den aktuellen Zeitraum; ältere, langsamere Antworten werden verworfen
+async function loadRange() {
+  const id = ++requestId;
+  modal.setAttribute('aria-busy', 'true');
+  try {
+    const { product, history } = await options.load(range);
+    if (id !== requestId) return;
+    current = { product, history, labels: options.labels };
+    renderContent();
+  } finally {
+    if (id === requestId) modal.removeAttribute('aria-busy');
+  }
+}
+
+/**
+ * Öffnet das Fenster und lädt den Verlauf über load(range) mit range ∈ 24h | 7d | 30d | all.
+ * @param {{ load: (range: string) => Promise<{ product: object, history: object[] }>,
+ *           labels: Record<string,string>, showFactors?: boolean, showCount?: boolean }} opts
+ */
+export async function openPriceModal({ load, labels, showFactors = false, showCount = false }) {
+  if (!modal) build();
+  options = { load, labels, showFactors, showCount };
+  await loadRange();
+  if (!modal.open) modal.showModal();
+  draw(); // nach dem Öffnen neu zeichnen, damit die Breite stimmt
 }

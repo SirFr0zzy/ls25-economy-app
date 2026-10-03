@@ -167,8 +167,12 @@ $('#products').addEventListener('click', async (e) => {
 
 async function openChart(id) {
   try {
-    const { product, history } = await api(`/api/products/${id}/history`);
-    openPriceModal({ product, history, labels: state.labels, showFactors: true, showCount: true });
+    await openPriceModal({
+      labels: state.labels,
+      showFactors: true,
+      showCount: true,
+      load: (range) => api(`/api/products/${id}/history?range=${range}`),
+    });
   } catch (err) {
     toast(err.message);
   }

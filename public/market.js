@@ -115,8 +115,10 @@ async function load() {
 
 async function showHistory(id) {
   try {
-    const { product, history, labels } = await api(`/api/public/products/${id}/history`);
-    openPriceModal({ product, history, labels });
+    await openPriceModal({
+      labels: market.labels,
+      load: (range) => api(`/api/public/products/${id}/history?range=${range}`),
+    });
   } catch (err) {
     toast(err.message);
   }

@@ -38,7 +38,7 @@ export function renderPriceChart(container, { history, basePrice, periodLabels, 
 
   if (!history.length) {
     el('text', { x: width / 2, y: HEIGHT / 2, 'text-anchor': 'middle', class: 'empty' }, svg)
-      .textContent = 'Noch keine Preisdaten';
+      .textContent = 'Keine Preisdaten in diesem Zeitraum';
     return { highlight() {} };
   }
 
