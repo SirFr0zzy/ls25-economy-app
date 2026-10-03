@@ -42,6 +42,48 @@ async function getConfig(db) {
   };
 }
 
+// --- Spielzeit aus LS25 über die Wirtschafts-Bridge (ls25-mod/bridge) ---
+
+// Basis-URL der Bridge, z. B. http://host.docker.internal:8787 (leer = Anzeige aus)
+const GAME_TIME_URL = (process.env.GAME_TIME_URL ?? '').trim().replace(/\/+$/, '').replace(/\/api\/(state|time)$/, '');
+const GAME_TIME_CACHE_MS = 2000;
+const GAME_TIME_FAIL_CACHE_MS = 15000;
+let gameTimeCache = { at: 0, data: null };
+
+async function fetchGameTime() {
+  try {
+    const res = await fetch(`${GAME_TIME_URL}/api/state`, { signal: AbortSignal.timeout(2000) });
+    const body = await res.json();
+    if (!res.ok) return { enabled: true, reachable: true, live: false, error: body.error };
+    return { enabled: true, reachable: true, live: body.live, ageSeconds: body.ageSeconds, time: body.time, date: body.date };
+  } catch {
+    return { enabled: true, reachable: false, live: false };
+  }
+}
+
+// Wird von allen Seiten alle paar Sekunden abgefragt → kurz zwischenspeichern.
+// Ist die Bridge nicht erreichbar, länger warten, damit nicht jede Anfrage in den Timeout läuft.
+async function getGameTime() {
+  if (!GAME_TIME_URL) return { enabled: false };
+  const maxAge = gameTimeCache.data?.reachable === false ? GAME_TIME_FAIL_CACHE_MS : GAME_TIME_CACHE_MS;
+  if (Date.now() - gameTimeCache.at > maxAge) {
+    gameTimeCache = { at: Date.now(), data: await fetchGameTime() };
+  }
+  return gameTimeCache.data;
+}
+
+// Aktueller Spielmonat (1–12) – auch der letzte bekannte, wenn das Spiel gerade pausiert ist
+async function currentGameMonth() {
+  return (await getGameTime()).date?.month ?? null;
+}
+
+// Basispreis für den Spielmonat: Monatspreis, falls gesetzt, sonst normaler Basispreis
+function effectiveBase(product, month) {
+  const monthly = month ? product.monthly_prices?.[month - 1] : null;
+  return monthly ?? product.base_price;
+}
+
+
 async function insertPeriod(db, p) {
   const { rows } = await db.query(
     `INSERT INTO periods (type, min_factor, max_factor, economy_factor, streak)
@@ -54,6 +96,7 @@ async function insertPeriod(db, p) {
 // Würfelt Nachfrage- und Zufallsfaktor aller Produkte neu und schreibt die Preishistorie.
 async function rerollProducts(db, period, productIds = null) {
   const config = await getConfig(db);
+  const month = await currentGameMonth();
   const { rows: products } = await db.query(
     productIds ? 'SELECT * FROM products WHERE id = ANY($1)' : 'SELECT * FROM products',
     productIds ? [productIds] : [],
@@ -69,7 +112,7 @@ async function rerollProducts(db, period, productIds = null) {
       `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [p.id, period.id, period.economy_factor, f.demand_factor, f.random_factor,
-        finalPrice(p.base_price, period.economy_factor, f.demand_factor, f.random_factor)],
+        finalPrice(effectiveBase(p, month), period.economy_factor, f.demand_factor, f.random_factor)],
     );
   }
 }
@@ -77,6 +120,7 @@ async function rerollProducts(db, period, productIds = null) {
 async function getState() {
   const period = await currentPeriod(pool);
   const config = await getConfig(pool);
+  const month = await currentGameMonth();
   const { rows: products } = await pool.query('SELECT * FROM products ORDER BY name');
   const { rows: periods } = await pool.query('SELECT * FROM periods ORDER BY id DESC LIMIT 15');
   const { rows: counts } = await pool.query('SELECT type, count(*)::int AS n FROM periods GROUP BY type');
@@ -93,13 +137,15 @@ async function getState() {
   return {
     config,
     labels: PERIOD_LABELS,
+    gameMonth: month,
     period,
     probabilities: nextPeriodProbabilities(period, config),
     periodCounts: Object.fromEntries(counts.map((c) => [c.type, c.n])),
     periods,
     products: products.map((p) => ({
       ...p,
-      price: finalPrice(p.base_price, period.economy_factor, p.demand_factor, p.random_factor),
+      effective_base: effectiveBase(p, month),
+      price: finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor),
       spark: sparkByProduct[p.id] ?? [],
     })),
   };
@@ -115,32 +161,7 @@ const route = (fn) => async (req, res) => {
   }
 };
 
-// --- Spielzeit aus LS25 über die Wirtschafts-Bridge (ls25-mod/bridge) ---
-
-// Basis-URL der Bridge, z. B. http://host.docker.internal:8787 (leer = Anzeige aus)
-const GAME_TIME_URL = (process.env.GAME_TIME_URL ?? '').trim().replace(/\/+$/, '').replace(/\/api\/(state|time)$/, '');
-const GAME_TIME_CACHE_MS = 2000;
-let gameTimeCache = { at: 0, data: null };
-
-async function fetchGameTime() {
-  try {
-    const res = await fetch(`${GAME_TIME_URL}/api/state`, { signal: AbortSignal.timeout(2000) });
-    const body = await res.json();
-    if (!res.ok) return { enabled: true, reachable: true, live: false, error: body.error };
-    return { enabled: true, reachable: true, live: body.live, ageSeconds: body.ageSeconds, time: body.time, date: body.date };
-  } catch {
-    return { enabled: true, reachable: false, live: false };
-  }
-}
-
-// Wird von allen Seiten alle paar Sekunden abgefragt → kurz zwischenspeichern
-app.get('/api/public/game-time', route(async (_req, res) => {
-  if (!GAME_TIME_URL) return res.json({ enabled: false });
-  if (Date.now() - gameTimeCache.at > GAME_TIME_CACHE_MS) {
-    gameTimeCache = { at: Date.now(), data: await fetchGameTime() };
-  }
-  res.json(gameTimeCache.data);
-}));
+app.get('/api/public/game-time', route(async (_req, res) => res.json(await getGameTime())));
 
 // --- Öffentliche Marktansicht: nur Preise – keine Faktoren, kein Basispreis ---
 
@@ -233,6 +254,20 @@ app.put('/api/products/:id', route(async (req, res) => {
   res.json(await getState());
 }));
 
+// Monatspreise setzen: { prices: [12 Zahlen ≥ 0, Jan–Dez] } oder { prices: null } zum Entfernen
+app.put('/api/products/:id/monthly-prices', route(async (req, res) => {
+  const { prices } = req.body ?? {};
+  const valid = prices === null
+    || (Array.isArray(prices) && prices.length === 12 && prices.every((v) => Number.isFinite(v) && v >= 0));
+  if (!valid) return res.status(400).json({ error: '12 Monatspreise (Zahlen ≥ 0) oder null erwartet' });
+  const rounded = prices && prices.map((v) => Math.round(v * 100) / 100);
+  const { rowCount } = await pool.query(
+    'UPDATE products SET monthly_prices = $2, updated_at = now() WHERE id = $1',
+    [req.params.id, rounded && JSON.stringify(rounded)]);
+  if (!rowCount) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  res.json(await getState());
+}));
+
 app.delete('/api/products/:id', route(async (req, res) => {
   await pool.query('DELETE FROM products WHERE id = $1', [req.params.id]);
   res.json(await getState());
@@ -269,12 +304,15 @@ app.delete('/api/history', route(async (_req, res) => {
     await db.query('DELETE FROM periods WHERE id <> $1', [cur.id]);
     const { rows: [period] } = await db.query(
       'UPDATE periods SET streak = 1, started_at = now() WHERE id = $1 RETURNING *', [cur.id]);
-    await db.query(
-      `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
-       SELECT id, $1, $2, demand_factor, random_factor,
-              round(base_price * $2 * demand_factor * random_factor, 2)
-       FROM products`,
-      [period.id, period.economy_factor]);
+    const month = await currentGameMonth();
+    const { rows: products } = await db.query('SELECT * FROM products');
+    for (const p of products) {
+      await db.query(
+        `INSERT INTO price_history (product_id, period_id, economy_factor, demand_factor, random_factor, price)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [p.id, period.id, period.economy_factor, p.demand_factor, p.random_factor,
+          finalPrice(effectiveBase(p, month), period.economy_factor, p.demand_factor, p.random_factor)]);
+    }
   });
   res.status(204).end();
 }));

@@ -1,12 +1,16 @@
 import { openPriceModal } from '../price-modal.js';
 import { api, confirmDialog, toast } from '../ui.js';
 import { createProductSort } from '../product-sort.js';
+import { openMonthlyPrices } from './monthly-prices.js';
 
 const $ = (sel) => document.querySelector(sel);
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const num = (v, d = 2) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (v) => `${Math.round(v * 100)} %`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 let state = null;
 let editingId = null;
@@ -72,7 +76,9 @@ function render() {
 
   productSort.renderHeaders();
   $('#products').innerHTML = productSort.apply(products).map((p) => {
-    const delta = p.base_price ? p.price / p.base_price - 1 : 0;
+    const base = p.effective_base ?? p.base_price;
+    const delta = base ? p.price / base - 1 : 0;
+    const monthlyActive = Array.isArray(p.monthly_prices);
     const cls = delta > 0.0001 ? 'up' : delta < -0.0001 ? 'down' : '';
     const hintCls = p.hint === 'Hohe Nachfrage' ? 'up' : 'down';
     const editing = editingId === p.id;
@@ -82,7 +88,8 @@ function render() {
           : `<button class="link" data-act="chart">${esc(p.name)}</button>`}</td>
         <td class="num">${editing
           ? `<input name="base_price" type="number" step="0.01" min="0" value="${p.base_price}">`
-          : money.format(p.base_price)}</td>
+          : `${money.format(base)}${monthlyActive
+            ? `<span class="mp-badge" title="Monatspreis${state.gameMonth ? ` für ${MONTH_NAMES[state.gameMonth - 1]}` : ''} aktiv – normaler Basispreis ${money.format(p.base_price)}">${state.gameMonth ? MONTH_NAMES[state.gameMonth - 1].slice(0, 3) : 'Monat'}</span>` : ''}`}</td>
         <td class="num">${num(period.economy_factor)}</td>
         <td class="num">${num(p.demand_factor)}</td>
         <td class="num">${num(p.random_factor)}</td>
@@ -95,7 +102,10 @@ function render() {
         <td class="num">${editing
           ? `<button class="icon" data-act="save" title="Speichern">✔</button>
              <button class="icon" data-act="cancel" title="Abbrechen">✕</button>`
-          : `<button class="icon" data-act="edit" title="Bearbeiten">✎</button>
+          : `<button class="icon${monthlyActive ? ' on' : ''}" data-act="monthly" title="Monatspreise">
+               <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>
+             </button>
+             <button class="icon" data-act="edit" title="Bearbeiten">✎</button>
              <button class="icon" data-act="delete" title="Löschen">🗑</button>`}</td>
       </tr>`;
   }).join('');
@@ -141,6 +151,13 @@ $('#products').addEventListener('click', async (e) => {
 
   switch (btn.dataset.act) {
     case 'chart': openChart(id); break;
+    case 'monthly':
+      openMonthlyPrices({
+        product: state.products.find((p) => p.id === id),
+        gameMonth: state.gameMonth,
+        onSaved: (next) => { state = next; render(); },
+      });
+      break;
     case 'edit': editingId = id; render(); break;
     case 'cancel': editingId = null; render(); break;
     case 'save': {
