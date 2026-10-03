@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<modDesc descVersion="104">
+    <author>SirFr0zzy</author>
+    <version>1.0.0.0</version>
+    <title>
+        <en>Economy Bridge</en>
+        <de>Wirtschafts-Bridge</de>
+    </title>
+    <description>
+        <en><![CDATA[Writes the current in-game time and date every few seconds to modSettings/FS25_WirtschaftBridge/state.xml, so external tools (e.g. the LS25 economy app) can read it via the included bridge API.]]></en>
+        <de><![CDATA[Schreibt die aktuelle Spielzeit und das Datum alle paar Sekunden nach modSettings/FS25_WirtschaftBridge/state.xml, damit externe Tools (z. B. die LS25-Wirtschafts-App) sie über die mitgelieferte Bridge-API abrufen können.]]></de>
+    </description>
+    <iconFilename>icon_wirtschaftBridge.dds</iconFilename>
+    <multiplayer supported="true"/>
+    <extraSourceFiles>
+        <sourceFile filename="scripts/WirtschaftBridge.lua"/>
+    </extraSourceFiles>
+</modDesc>
