@@ -18,6 +18,9 @@ export const DEFAULT_CONFIG = {
   // Hinweis-Logik aus prototyp.xlsx: in 20 % der Fälle wird eine Nachfrage > ±2,5 % gemeldet
   hintChance: 0.2,
   hintThreshold: 0.025,
+  // Automatischer Periodenwechsel nach N Spielmonaten (braucht die Spielzeit über die Bridge)
+  autoPeriodEnabled: false,
+  autoPeriodMonths: 3,
 };
 
 // Prüft eine Konfiguration aus dem Formular. Gibt { config } oder { error } zurück.
@@ -56,7 +59,12 @@ export function validateConfig(input) {
     repeatDecay: fraction(input?.repeatDecay, 'Wiederholungs-Faktor'),
     hintChance: fraction(input?.hintChance, 'Hinweis-Chance'),
     hintThreshold: fraction(input?.hintThreshold, 'Hinweis-Schwelle'),
+    autoPeriodEnabled: input?.autoPeriodEnabled === true,
+    autoPeriodMonths: Number(input?.autoPeriodMonths),
   };
+  if (!Number.isInteger(config.autoPeriodMonths) || config.autoPeriodMonths < 1 || config.autoPeriodMonths > 120) {
+    errors.push('Automatischer Wechsel: Anzahl Monate muss eine ganze Zahl von 1 bis 120 sein');
+  }
   if (config.repeatDecay === 0) errors.push('Wiederholungs-Faktor: muss größer als 0 sein');
   return errors.length ? { error: errors.join('\n') } : { config };
 }

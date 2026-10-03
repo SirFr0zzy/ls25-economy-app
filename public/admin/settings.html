@@ -79,6 +79,26 @@
         </div>
       </section>
 
+      <section class="card">
+        <h2>Automatischer Periodenwechsel</h2>
+        <p class="lead">
+          Wechselt die Wirtschaftsperiode automatisch, sobald im Spiel die eingestellte Anzahl an Monaten vergangen ist.
+          Benötigt die Spielzeit aus LS25 (Mod + Bridge, <code>GAME_TIME_URL</code>). Ausgeschaltet wechselt die Periode
+          nur noch über den Knopf im Dashboard.
+        </p>
+        <div class="fields">
+          <div class="field">
+            <label for="autoPeriodEnabled">Automatisch wechseln</label>
+            <div><label class="switch"><input id="autoPeriodEnabled" type="checkbox" data-path="autoPeriodEnabled"><span></span></label></div>
+          </div>
+          <div class="field">
+            <label for="autoPeriodMonths">Wechsel alle</label>
+            <div><input id="autoPeriodMonths" type="number" step="1" min="1" max="120" data-path="autoPeriodMonths"><span class="unit">Spielmonate</span></div>
+            <span class="help" id="auto-help"></span>
+          </div>
+        </div>
+      </section>
+
       <div class="savebar">
         <button type="submit">Speichern</button>
         <button type="button" class="secondary" id="btn-defaults">Standardwerte laden</button>

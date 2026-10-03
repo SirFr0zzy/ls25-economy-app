@@ -77,6 +77,12 @@ async function currentGameMonth() {
   return (await getGameTime()).date?.month ?? null;
 }
 
+// Fortlaufende Monatsnummer aus Spieljahr und Periode (Periode = Monat), für "N Monate vergangen"
+function gameMonthIndex(gameTime) {
+  const { year, period } = gameTime.date ?? {};
+  return year && period ? (year - 1) * 12 + (period - 1) : null;
+}
+
 // Basispreis für den Spielmonat: Monatspreis, falls gesetzt, sonst normaler Basispreis
 function effectiveBase(product, month) {
   const monthly = month ? product.monthly_prices?.[month - 1] : null;
@@ -84,13 +90,58 @@ function effectiveBase(product, month) {
 }
 
 
-async function insertPeriod(db, p) {
+async function insertPeriod(db, p, gameMonthIdx = null) {
   const { rows } = await db.query(
-    `INSERT INTO periods (type, min_factor, max_factor, economy_factor, streak)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [p.type, p.min_factor, p.max_factor, p.economy_factor, p.streak],
+    `INSERT INTO periods (type, min_factor, max_factor, economy_factor, streak, game_month_index)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [p.type, p.min_factor, p.max_factor, p.economy_factor, p.streak, gameMonthIdx],
   );
   return rows[0];
+}
+
+// Aktuelle Periode sperren, damit manueller und automatischer Wechsel nicht gleichzeitig laufen
+const lockCurrentPeriod = async (db) =>
+  (await db.query('SELECT * FROM periods ORDER BY id DESC LIMIT 1 FOR UPDATE')).rows[0];
+
+// Neue Periode auslosen und alle Preise neu würfeln
+async function advancePeriod(db, gameMonthIdx) {
+  const period = await insertPeriod(db, drawNextPeriod(await lockCurrentPeriod(db), await getConfig(db)), gameMonthIdx);
+  await rerollProducts(db, period);
+  return period;
+}
+
+// --- Automatischer Periodenwechsel nach N Spielmonaten ---
+
+const AUTO_PERIOD_CHECK_MS = 10_000;
+let autoPeriodBusy = false;
+
+async function checkAutoPeriod() {
+  if (autoPeriodBusy) return;
+  autoPeriodBusy = true;
+  try {
+    const config = await getConfig(pool);
+    if (!config.autoPeriodEnabled) return;
+    const gameTime = await getGameTime();
+    const idx = gameMonthIndex(gameTime);
+    if (!gameTime.live || idx == null) return;
+
+    await tx(async (db) => {
+      const cur = await lockCurrentPeriod(db);
+      // Noch kein Startmonat (z. B. Periode vor dem Einschalten) oder neuer/zurückgesetzter Spielstand → ab jetzt zählen
+      if (cur.game_month_index == null || idx < cur.game_month_index) {
+        await db.query('UPDATE periods SET game_month_index = $2 WHERE id = $1', [cur.id, idx]);
+        return;
+      }
+      if (idx - cur.game_month_index >= config.autoPeriodMonths) {
+        const period = await advancePeriod(db, idx);
+        console.log(`Automatischer Periodenwechsel nach ${idx - cur.game_month_index} Spielmonaten: ${period.type}`);
+      }
+    });
+  } catch (err) {
+    console.error('Automatischer Periodenwechsel fehlgeschlagen:', err.message);
+  } finally {
+    autoPeriodBusy = false;
+  }
 }
 
 // Würfelt Nachfrage- und Zufallsfaktor aller Produkte neu und schreibt die Preishistorie.
@@ -120,7 +171,10 @@ async function rerollProducts(db, period, productIds = null) {
 async function getState() {
   const period = await currentPeriod(pool);
   const config = await getConfig(pool);
-  const month = await currentGameMonth();
+  const gameTime = await getGameTime();
+  const month = gameTime.date?.month ?? null;
+  const idx = gameMonthIndex(gameTime);
+  const elapsed = idx != null && period.game_month_index != null ? Math.max(idx - period.game_month_index, 0) : null;
   const { rows: products } = await pool.query('SELECT * FROM products ORDER BY name');
   const { rows: periods } = await pool.query('SELECT * FROM periods ORDER BY id DESC LIMIT 15');
   const { rows: counts } = await pool.query('SELECT type, count(*)::int AS n FROM periods GROUP BY type');
@@ -138,6 +192,14 @@ async function getState() {
     config,
     labels: PERIOD_LABELS,
     gameMonth: month,
+    autoPeriod: {
+      enabled: config.autoPeriodEnabled,
+      months: config.autoPeriodMonths,
+      gameTimeAvailable: idx != null,
+      live: Boolean(gameTime.live),
+      elapsed,
+      remaining: elapsed != null ? Math.max(config.autoPeriodMonths - elapsed, 0) : null,
+    },
     period,
     probabilities: nextPeriodProbabilities(period, config),
     periodCounts: Object.fromEntries(counts.map((c) => [c.type, c.n])),
@@ -207,10 +269,8 @@ app.get('/api/state', route(async (_req, res) => res.json(await getState())));
 
 // Neue Wirtschaftsperiode auslosen
 app.post('/api/period/next', route(async (_req, res) => {
-  await tx(async (db) => {
-    const period = await insertPeriod(db, drawNextPeriod(await currentPeriod(db), await getConfig(db)));
-    await rerollProducts(db, period);
-  });
+  const idx = gameMonthIndex(await getGameTime());
+  await tx((db) => advancePeriod(db, idx));
   res.json(await getState());
 }));
 
@@ -331,3 +391,4 @@ await tx(async (db) => {
 
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`LS25 Wirtschaft läuft auf http://localhost:${port}`));
+setInterval(checkAutoPeriod, AUTO_PERIOD_CHECK_MS);

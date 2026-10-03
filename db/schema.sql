@@ -50,3 +50,6 @@ CREATE TABLE IF NOT EXISTS auth (
 
 -- Optionale Monatspreise je Produkt: JSON-Array mit 12 Werten (Jan–Dez) oder NULL = immer Basispreis
 ALTER TABLE products ADD COLUMN IF NOT EXISTS monthly_prices JSONB;
+
+-- Fortlaufender Spielmonat (aus Jahr + Periode), ab dem die Periode für den automatischen Wechsel zählt
+ALTER TABLE periods ADD COLUMN IF NOT EXISTS game_month_index INTEGER;

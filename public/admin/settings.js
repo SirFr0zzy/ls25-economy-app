@@ -24,7 +24,8 @@ const round = (v) => Math.round(v * 10000) / 10000;
 function fillForm(config) {
   for (const input of form.querySelectorAll('[data-path]')) {
     const v = getPath(config, input.dataset.path);
-    input.value = input.hasAttribute('data-percent') ? round(v * 100) : v;
+    if (input.type === 'checkbox') input.checked = Boolean(v);
+    else input.value = input.hasAttribute('data-percent') ? round(v * 100) : v;
   }
   update();
 }
@@ -32,6 +33,10 @@ function fillForm(config) {
 function readForm() {
   const config = {};
   for (const input of form.querySelectorAll('[data-path]')) {
+    if (input.type === 'checkbox') {
+      setPath(config, input.dataset.path, input.checked);
+      continue;
+    }
     const v = input.value === '' ? NaN : Number(input.value);
     setPath(config, input.dataset.path, input.hasAttribute('data-percent') ? round(v / 100) : v);
   }
@@ -83,6 +88,10 @@ function validate(config) {
       errors.push(`${label}: Wert außerhalb des gültigen Bereichs`);
       invalid.push(key);
     }
+  }
+  if (!Number.isInteger(config.autoPeriodMonths) || config.autoPeriodMonths < 1 || config.autoPeriodMonths > 120) {
+    errors.push('Automatischer Wechsel: ganze Zahl von 1 bis 120 Monaten');
+    invalid.push('autoPeriodMonths');
   }
   return { errors, invalid };
 }
@@ -139,6 +148,11 @@ function update() {
     $('#decay-help').textContent =
       `Chance, dass dieselbe Periode direkt nochmal kommt: ${chances.join(' → ')} (nach 1×, 2×, 3× hintereinander). 1 = keine Abschwächung.`;
   }
+
+  $('#autoPeriodMonths').disabled = !config.autoPeriodEnabled;
+  $('#auto-help').textContent = config.autoPeriodEnabled
+    ? `Neue Periode, wenn seit Beginn der aktuellen Periode ${config.autoPeriodMonths} Spielmonat${config.autoPeriodMonths === 1 ? '' : 'e'} vergangen sind. Ein manueller Wechsel startet die Zählung neu.`
+    : 'Aus – die Periode wechselt nur über den Knopf „Wirtschaftsperiode wechseln“.';
 
   const dirty = JSON.stringify(config) !== JSON.stringify(saved);
   $('#status').textContent = dirty ? 'Ungespeicherte Änderungen' : 'Gespeichert';

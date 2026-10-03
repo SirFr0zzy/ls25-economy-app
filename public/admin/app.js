@@ -49,6 +49,14 @@ function sparkline(values) {
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}"/></svg>`;
 }
 
+function autoPeriodText(a) {
+  if (!a?.enabled) return 'manuell';
+  if (!a.gameTimeAvailable) return 'automatisch – wartet auf Spielzeit';
+  if (a.elapsed == null) return `automatisch – Zählung startet (alle ${a.months} Monate)`;
+  if (a.remaining === 0) return 'automatisch – jetzt fällig';
+  return `in ${a.remaining} Spielmonat${a.remaining === 1 ? '' : 'en'} (automatisch)`;
+}
+
 function render() {
   const { period, config, labels, probabilities, periods, periodCounts, products } = state;
 
@@ -57,6 +65,7 @@ function render() {
   $('#period-factor').textContent = num(period.economy_factor);
   $('#period-range').textContent = `${num(period.min_factor)} – ${num(period.max_factor)}`;
   $('#period-streak').textContent = `${period.streak}×`;
+  $('#period-auto').textContent = autoPeriodText(state.autoPeriod);
 
   $('#probs').innerHTML = Object.entries(probabilities).map(([type, p]) => `
     <div class="prob-row">
