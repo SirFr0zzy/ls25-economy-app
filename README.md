@@ -79,8 +79,9 @@ Alternativ läuft die App auch auf Plattformen wie Railway oder Render: dort `DA
 
 Standard: 30 % planbar, 70 % Zufall (Einstellungen → Planbarkeit). Ohne Monatspreise gilt der Basispreis.
 
-- **Wirtschaftsfaktor (WF)** – global. Jede Wirtschaftsperiode (Krise / Normal / Boom) bekommt beim Auslosen
-  ein zufälliges min/max aus ihrem Band; der WF liegt zufällig dazwischen.
+- **Wirtschaftsfaktor (WF)** – global. Eine Skala mit 4 Punkten (Krise min, Übergang Krise/Normal,
+  Übergang Normal/Boom, Boom max) teilt den WF in drei Abschnitte. Beim Periodenwechsel wird der WF zufällig aus
+  dem Abschnitt der neuen Periode gezogen.
 - **Nachfragefaktor** 0,90–1,10 und **Zufallsfaktor** 0,95–1,05 pro Produkt (wie in `prototyp.xlsx`).
 - **Periode wechseln**: zufällig, aber die aktuelle Periode hat für eine Wiederholung nur das Gewicht
   `0.5 ^ streak` (die anderen 1) – jede weitere Wiederholung wird also unwahrscheinlicher.

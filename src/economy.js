@@ -4,12 +4,9 @@
 export const PERIOD_LABELS = { krise: 'Krise', normal: 'Normal', boom: 'Boom' };
 
 export const DEFAULT_CONFIG = {
-  // Pro Wirtschaftsperiode: aus welchem Band min und max zufällig gezogen werden.
-  periods: {
-    krise:  { minRange: [0.70, 0.85], maxRange: [0.86, 0.96] },
-    normal: { minRange: [0.94, 0.98], maxRange: [1.02, 1.06] },
-    boom:   { minRange: [1.04, 1.14], maxRange: [1.15, 1.30] },
-  },
+  // Eine Skala mit 4 Punkten: Krise-Minimum, Übergang Krise/Normal, Übergang Normal/Boom, Boom-Maximum.
+  // Der Wirtschaftsfaktor wird beim Periodenwechsel zufällig aus dem Abschnitt der neuen Periode gezogen.
+  scale: [0.70, 0.95, 1.05, 1.30],
   // Spannen aus prototyp.xlsx
   demandRange: [0.90, 1.10],
   randomRange: [0.95, 1.05],
@@ -43,19 +40,14 @@ export function validateConfig(input) {
     return n;
   };
 
-  const periods = {};
-  for (const type of Object.keys(PERIOD_LABELS)) {
-    const p = input?.periods?.[type] ?? {};
-    const label = PERIOD_LABELS[type];
-    const minRange = range(p.minRange, `${label} min`);
-    const maxRange = range(p.maxRange, `${label} max`);
-    if (minRange[1] > maxRange[0]) {
-      errors.push(`${label}: das min-Band muss unterhalb des max-Bands liegen (${minRange[1]} > ${maxRange[0]})`);
-    }
-    periods[type] = { minRange, maxRange };
+  const scale = Array.isArray(input?.scale) ? input.scale.map(Number) : [];
+  if (scale.length !== 4 || !scale.every((v) => Number.isFinite(v) && v > 0)) {
+    errors.push('Wirtschaftsfaktor: alle 4 Punkte müssen Zahlen größer 0 sein');
+  } else if (scale.some((v, i) => i > 0 && v < scale[i - 1])) {
+    errors.push('Wirtschaftsfaktor: die Punkte müssen aufsteigend sortiert sein (Krise min ≤ Übergang Krise/Normal ≤ Übergang Normal/Boom ≤ Boom max)');
   }
   const config = {
-    periods,
+    scale,
     demandRange: range(input?.demandRange, 'Nachfragefaktor'),
     randomRange: range(input?.randomRange, 'Zufallsfaktor'),
     repeatDecay: fraction(input?.repeatDecay, 'Wiederholungs-Faktor'),
@@ -107,11 +99,15 @@ export function drawNextPeriod(current, config) {
   return createPeriod(type, config, current && current.type === type ? current.streak + 1 : 1);
 }
 
-// min/max der Periode zufällig aus ihrem Band, WF zufällig zwischen min und max
+// Abschnitt der Skala, aus dem der WF einer Periode gezogen wird: [min, max]
+export function periodRange(type, config) {
+  const [a, b, c, d] = config.scale;
+  return { krise: [a, b], normal: [b, c], boom: [c, d] }[type];
+}
+
+// min/max = Abschnitt der Periode auf der Skala, WF zufällig dazwischen
 export function createPeriod(type, config, streak = 1) {
-  const def = config.periods[type];
-  const min = rand2(...def.minRange);
-  const max = rand2(...def.maxRange);
+  const [min, max] = periodRange(type, config);
   return { type, min_factor: min, max_factor: max, economy_factor: rand2(min, max), streak };
 }
 

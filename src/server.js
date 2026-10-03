@@ -36,11 +36,8 @@ const currentPeriod = async (db) =>
 // Gespeicherte Einstellungen über die Defaults legen (neue Felder bekommen so automatisch ihren Default)
 async function getConfig(db) {
   const saved = (await db.query('SELECT config FROM settings WHERE id = 1')).rows[0]?.config ?? {};
-  return {
-    ...DEFAULT_CONFIG,
-    ...saved,
-    periods: { ...DEFAULT_CONFIG.periods, ...saved.periods },
-  };
+  const { periods: _alt, ...rest } = saved; // alte Einstellungen mit je 2 Bändern pro Periode werden ignoriert
+  return { ...DEFAULT_CONFIG, ...rest };
 }
 
 // --- Spielzeit aus LS25 über die Wirtschafts-Bridge (ls25-mod/bridge) ---

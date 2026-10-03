@@ -19,20 +19,35 @@
   <main class="settings">
     <form id="settings-form" novalidate>
       <section class="card">
-        <h2>Wirtschaftsfaktor je Periode</h2>
+        <h2>Wirtschaftsfaktor</h2>
         <p class="lead">
-          Beim Auslosen einer Periode wird <strong>min</strong> zufällig aus dem min-Band und
-          <strong>max</strong> zufällig aus dem max-Band gezogen. Der Wirtschaftsfaktor liegt dann zufällig zwischen min und max.
+          Eine Skala mit 4 Punkten – Punkte per Maus/Finger verschieben oder die Zahl eingeben.
+          Beim Wechsel der Wirtschaftsperiode wird der Wirtschaftsfaktor zufällig aus dem Abschnitt der neuen Periode gezogen.
+          „Preise neu würfeln“ ändert ihn nicht.
         </p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Periode</th><th>min-Band</th><th>max-Band</th><th class="num">möglicher WF</th></tr>
-            </thead>
-            <tbody id="period-rows"></tbody>
-          </table>
+        <div class="scale-slider" id="scale-slider" aria-label="Wirtschaftsfaktor-Skala">
+          <div class="scale-track" id="scale-track"></div>
+          <div class="scale-axis" id="scale-axis"></div>
         </div>
-        <div class="bands" id="band-preview" aria-label="Vorschau der Bänder"></div>
+        <div class="fields scale-fields">
+          <div class="field">
+            <label for="scale-0"><span class="tag krise">Krise</span> min</label>
+            <div><input id="scale-0" type="number" step="0.01" data-path="scale.0"></div>
+          </div>
+          <div class="field">
+            <label for="scale-1">Übergang <span class="tag krise">Krise</span> – <span class="tag normal">Normal</span></label>
+            <div><input id="scale-1" type="number" step="0.01" data-path="scale.1"></div>
+          </div>
+          <div class="field">
+            <label for="scale-2">Übergang <span class="tag normal">Normal</span> – <span class="tag boom">Boom</span></label>
+            <div><input id="scale-2" type="number" step="0.01" data-path="scale.2"></div>
+          </div>
+          <div class="field">
+            <label for="scale-3"><span class="tag boom">Boom</span> max</label>
+            <div><input id="scale-3" type="number" step="0.01" data-path="scale.3"></div>
+          </div>
+        </div>
+        <p class="help" id="scale-help"></p>
       </section>
 
       <section class="card">

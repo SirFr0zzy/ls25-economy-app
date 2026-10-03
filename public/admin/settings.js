@@ -9,7 +9,7 @@ let labels = null;
 let saved = null;
 
 
-// --- Formular <-> Konfiguration über data-path ("periods.krise.minRange.0") ---
+// --- Formular <-> Konfiguration über data-path ("scale.0") ---
 
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 function setPath(obj, path, value) {
@@ -43,22 +43,6 @@ function readForm() {
   return config;
 }
 
-// --- Aufbau ---
-
-function buildPeriodRows() {
-  const pair = (type, key) => `
-    <input type="number" step="0.01" data-path="periods.${type}.${key}.0">
-    <span class="sep">–</span>
-    <input type="number" step="0.01" data-path="periods.${type}.${key}.1">`;
-  $('#period-rows').innerHTML = Object.entries(labels).map(([type, label]) => `
-    <tr>
-      <td><span class="tag ${type}">${label}</span></td>
-      <td>${pair(type, 'minRange')}</td>
-      <td>${pair(type, 'maxRange')}</td>
-      <td class="num" data-total="${type}"></td>
-    </tr>`).join('');
-}
-
 // --- Live-Vorschau & Prüfung ---
 
 function checkRange(path, [a, b], label, errors) {
@@ -71,15 +55,16 @@ function checkRange(path, [a, b], label, errors) {
 function validate(config) {
   const errors = [];
   const invalid = [];
-  for (const [type, label] of Object.entries(labels)) {
-    const p = config.periods[type];
-    invalid.push(...checkRange(`periods.${type}.minRange`, p.minRange, `${label} min`, errors));
-    invalid.push(...checkRange(`periods.${type}.maxRange`, p.maxRange, `${label} max`, errors));
-    if (p.minRange[1] > p.maxRange[0]) {
-      errors.push(`${label}: das min-Band muss unterhalb des max-Bands liegen`);
-      invalid.push(`periods.${type}.minRange.1`, `periods.${type}.maxRange.0`);
+  config.scale.forEach((v, i) => {
+    if (!(v > 0)) invalid.push(`scale.${i}`);
+  });
+  if (config.scale.some((v) => !(v > 0))) errors.push('Wirtschaftsfaktor: alle 4 Punkte müssen größer 0 sein');
+  else config.scale.forEach((v, i) => {
+    if (i > 0 && v < config.scale[i - 1]) {
+      invalid.push(`scale.${i}`);
+      if (!errors.length) errors.push('Wirtschaftsfaktor: die Punkte müssen aufsteigend sortiert sein');
     }
-  }
+  });
   invalid.push(...checkRange('demandRange', config.demandRange, 'Nachfragefaktor', errors));
   invalid.push(...checkRange('randomRange', config.randomRange, 'Zufallsfaktor', errors));
   for (const [key, label, min] of [['repeatDecay', 'Wiederholungs-Faktor', 0.0001],
@@ -96,34 +81,85 @@ function validate(config) {
   return { errors, invalid };
 }
 
-function renderBands(config) {
-  const all = Object.values(config.periods).flatMap((p) => [...p.minRange, ...p.maxRange]).filter((v) => v > 0);
-  if (!all.length) return ($('#band-preview').innerHTML = '');
-  const lo = Math.floor(Math.min(...all, 1) * 10) / 10;
-  const hi = Math.ceil(Math.max(...all, 1) * 10) / 10;
-  const pos = (v) => `${((v - lo) / (hi - lo || 1)) * 100}%`;
-  const width = (a, b) => `${Math.max(((b - a) / (hi - lo || 1)) * 100, 0.6)}%`;
+// --- Skala mit 4 verschiebbaren Punkten ---
 
-  const rows = Object.entries(labels).map(([type, label]) => {
-    const { minRange: mn, maxRange: mx } = config.periods[type];
-    return `
-      <div class="band-row">
-        <span class="tag ${type}">${label}</span>
-        <div class="track" title="${label}: min ${num(mn[0])}–${num(mn[1])}, max ${num(mx[0])}–${num(mx[1])}">
-          <span class="one" style="left:${pos(1)}"></span>
-          <span class="span" style="left:${pos(mn[0])};width:${width(mn[0], mx[1])}"></span>
-          <span class="seg" style="left:${pos(mn[0])};width:${width(mn[0], mn[1])};background:var(--${type})"></span>
-          <span class="seg" style="left:${pos(mx[0])};width:${width(mx[0], mx[1])};background:var(--${type})"></span>
-        </div>
-      </div>`;
-  }).join('');
+const SCALE_POINTS = [
+  ['krise', 'Krise min'], ['normal', 'Übergang Krise – Normal'],
+  ['boom', 'Übergang Normal – Boom'], ['boom', 'Boom max'],
+];
+const track = $('#scale-track');
+let axis = [0.5, 1.5];
+let dragging = false;
 
-  const steps = Math.round((hi - lo) / 0.1);
-  const every = Math.ceil(steps / 8);
-  const ticks = Array.from({ length: steps + 1 }, (_, i) => lo + i * 0.1)
+// Achse mindestens 0,5–1,5, wächst bei größeren Werten mit (beim Ziehen eingefroren)
+function computeAxis(scale) {
+  const ok = scale.filter((v) => v > 0);
+  if (!ok.length) return [0.5, 1.5];
+  return [Math.min(0.5, Math.floor(Math.min(...ok) * 10) / 10), Math.max(1.5, Math.ceil(Math.max(...ok) * 10) / 10)];
+}
+const axisPos = (v) => ((v - axis[0]) / (axis[1] - axis[0])) * 100;
+
+function buildScale() {
+  track.innerHTML = ['krise', 'normal', 'boom'].map((t) => `<span class="zone ${t}" data-zone="${t}"></span>`).join('')
+    + SCALE_POINTS.map(([type, label], i) => `<button type="button" class="handle ${type}" data-i="${i}" role="slider" aria-label="${label}"></button>`).join('');
+  track.querySelectorAll('.handle').forEach((h) => {
+    h.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      h.setPointerCapture(e.pointerId);
+      dragging = true;
+      axis = computeAxis(readForm().scale);
+    });
+    h.addEventListener('pointermove', (e) => {
+      if (!h.hasPointerCapture(e.pointerId)) return;
+      const i = Number(h.dataset.i);
+      const rect = track.getBoundingClientRect();
+      let v = axis[0] + ((e.clientX - rect.left) / rect.width) * (axis[1] - axis[0]);
+      const scale = readForm().scale;
+      v = Math.round(v * 100) / 100;
+      v = Math.max(i > 0 ? scale[i - 1] : axis[0], Math.min(i < 3 ? scale[i + 1] : axis[1], v));
+      const input = $(`[data-path="scale.${i}"]`);
+      if (Number(input.value) !== v) {
+        input.value = v;
+        form.dispatchEvent(new Event('input'));
+      }
+    });
+    const end = () => { dragging = false; update(); };
+    h.addEventListener('pointerup', end);
+    h.addEventListener('pointercancel', end);
+    h.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: -0.01, ArrowDown: -0.01, ArrowRight: 0.01, ArrowUp: 0.01 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const input = $(`[data-path="scale.${h.dataset.i}"]`);
+      input.value = Math.round((Number(input.value) + d) * 100) / 100;
+      form.dispatchEvent(new Event('input'));
+    });
+  });
+}
+
+function renderScale(config) {
+  const { scale } = config;
+  if (!dragging) axis = computeAxis(scale);
+  const valid = scale.every((v) => v > 0);
+  track.querySelectorAll('.handle').forEach((h, i) => {
+    h.style.left = `${axisPos(scale[i] > 0 ? scale[i] : axis[0])}%`;
+    h.setAttribute('aria-valuenow', scale[i]);
+    h.title = `${SCALE_POINTS[i][1]}: ${num(scale[i])}`;
+  });
+  [['krise', 0, 1], ['normal', 1, 2], ['boom', 2, 3]].forEach(([t, a, b]) => {
+    const z = track.querySelector(`[data-zone="${t}"]`);
+    z.style.left = `${axisPos(scale[a])}%`;
+    z.style.width = `${Math.max(axisPos(scale[b]) - axisPos(scale[a]), 0)}%`;
+    z.style.display = valid ? '' : 'none';
+  });
+  const steps = Math.round((axis[1] - axis[0]) / 0.1);
+  const every = Math.ceil(steps / 10);
+  $('#scale-axis').innerHTML = Array.from({ length: steps + 1 }, (_, i) => axis[0] + i * 0.1)
     .filter((_, i) => i % every === 0)
-    .map((v) => `<span style="left:${pos(v)}">${num(v, 1)}</span>`).join('');
-  $('#band-preview').innerHTML = rows + `<div class="scale"><span></span><div class="ticks">${ticks}</div></div>`;
+    .map((v) => `<span style="left:${axisPos(v)}%">${num(v, 1)}</span>`).join('');
+  $('#scale-help').textContent = valid
+    ? `Krise: ${num(scale[0])} – ${num(scale[1])} · Normal: ${num(scale[1])} – ${num(scale[2])} · Boom: ${num(scale[2])} – ${num(scale[3])}`
+    : '';
 }
 
 function update() {
@@ -134,12 +170,7 @@ function update() {
   $('#errors').textContent = errors.join('\n');
   form.querySelector('[type=submit]').disabled = errors.length > 0;
 
-  for (const type of Object.keys(labels)) {
-    const p = config.periods[type];
-    $(`[data-total="${type}"]`).textContent =
-      p.minRange[0] > 0 && p.maxRange[1] > 0 ? `${num(p.minRange[0])} – ${num(p.maxRange[1])}` : '–';
-  }
-  renderBands(config);
+  renderScale(config);
 
   const d = config.repeatDecay;
   if (d > 0 && d <= 1) {
@@ -152,8 +183,8 @@ function update() {
   // Mögliche Preisspanne relativ zum Monatspreis (Krise-Minimum bis Boom-Maximum)
   const s = config.plannedShare;
   if (s >= 0 && s <= 1) {
-    const lowF = config.periods.krise.minRange[0] * config.demandRange[0] * config.randomRange[0];
-    const highF = config.periods.boom.maxRange[1] * config.demandRange[1] * config.randomRange[1];
+    const lowF = config.scale[0] * config.demandRange[0] * config.randomRange[0];
+    const highF = config.scale[3] * config.demandRange[1] * config.randomRange[1];
     const pctOf = (f) => Math.round((s + (1 - s) * f) * 100);
     $('#planned-help').textContent = Number.isFinite(lowF) && Number.isFinite(highF)
       ? `${Math.round(s * 100)} % planbar, ${Math.round((1 - s) * 100)} % Zufall → Preise liegen zwischen ${pctOf(lowF)} % und ${pctOf(highF)} % des Monatspreises (bei 0 % planbar: ${Math.round(lowF * 100)} % bis ${Math.round(highF * 100)} %).`
@@ -179,7 +210,7 @@ function applyResponse(data) {
 
 async function load() {
   applyResponse(await api('/api/settings'));
-  buildPeriodRows();
+  buildScale();
   fillForm(saved);
 }
 
