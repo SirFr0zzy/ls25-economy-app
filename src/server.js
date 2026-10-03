@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool, tx } from './db.js';
 import { authRoutes, initAuth, requireAuth } from './auth.js';
+import { buildXlsx } from './xlsx.js';
 import {
   PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
   nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, rollRandomFactor, finalPrice, rand2,
@@ -332,6 +333,27 @@ app.post('/api/products/:id/reroll-random', route(async (req, res) => {
   });
   if (!found) return res.status(404).json({ error: 'Produkt nicht gefunden' });
   res.json(await getState());
+}));
+
+// Monatspreise als Excel: 12 Spalten (Januar–Dezember), darunter die Preise.
+// Optional { prices: [12 Zahlen] } im Body = aktuelle (auch ungespeicherte) Werte aus dem Editor.
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+app.post('/api/products/:id/monthly-prices/export', route(async (req, res) => {
+  const { rows: [p] } = await pool.query('SELECT * FROM products WHERE id = $1', [req.params.id]);
+  if (!p) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  const given = req.body?.prices;
+  const valid = Array.isArray(given) && given.length === 12 && given.every((v) => Number.isFinite(v) && v >= 0);
+  const prices = valid ? given : (p.monthly_prices ?? Array(12).fill(p.base_price));
+
+  const file = buildXlsx({ sheetName: p.name, headers: MONTH_NAMES, rows: [prices] });
+  const filename = `Monatspreise_${p.name}.xlsx`;
+  res.set({
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="${filename.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+  });
+  res.send(file);
 }));
 
 // Monatspreise setzen: { prices: [12 Zahlen ≥ 0, Jan–Dez] } oder { prices: null } zum Entfernen

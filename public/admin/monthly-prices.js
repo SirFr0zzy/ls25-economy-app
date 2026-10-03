@@ -69,6 +69,7 @@ function build() {
     <div class="mp-actions">
       <button type="button" class="secondary" data-act="fill">Alle auf Basispreis</button>
       <button type="button" class="secondary" data-act="remove">Monatspreise entfernen</button>
+      <button type="button" class="secondary" data-act="export" title="12 Spalten Januar–Dezember mit den aktuellen Werten">Als Excel exportieren</button>
       <span class="spacer"></span>
       <span class="errors" data-error></span>
       <button type="button" class="secondary" data-act="cancel">Abbrechen</button>
@@ -97,6 +98,7 @@ function build() {
     syncInputs(); computeDomain(); draw();
   });
   q('[data-act="remove"]').addEventListener('click', removeAll);
+  q('[data-act="export"]').addEventListener('click', exportXlsx);
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); }); // Esc
   dialog.addEventListener('click', (e) => {
     if (e.target !== dialog) return;
@@ -266,6 +268,30 @@ async function save() {
     onSaved?.(state);
   } catch (err) {
     q('[data-error]').textContent = err.message;
+  }
+}
+
+// Exportiert die Werte, die gerade im Editor stehen (auch ungespeicherte)
+async function exportXlsx() {
+  const btn = q('[data-act="export"]');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/products/${product.id}/monthly-prices/export`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prices: values }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: `Monatspreise_${product.name}.xlsx` });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    q('[data-error]').textContent = err.message;
+  } finally {
+    btn.disabled = false;
   }
 }
 
