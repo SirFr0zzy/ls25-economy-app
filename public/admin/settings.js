@@ -1,4 +1,4 @@
-import { api, confirmDialog, toast } from './ui.js';
+import { api, confirmDialog, toast } from '../ui.js';
 
 const $ = (sel) => document.querySelector(sel);
 const form = $('#settings-form');
@@ -195,6 +195,38 @@ $('#btn-clear-history').addEventListener('click', async (e) => {
     toast('Verlauf gelöscht');
   } catch (err) {
     toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// --- PIN ändern ---
+
+const pinForm = $('#pin-change');
+pinForm.querySelectorAll('input').forEach((input) =>
+  input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); $('#pin-errors').textContent = ''; }));
+
+pinForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { current, next, repeat } = Object.fromEntries(new FormData(pinForm));
+  const error = !/^\d{4,8}$/.test(next) ? 'Neue PIN muss aus 4–8 Ziffern bestehen'
+    : next !== repeat ? 'Die neuen PINs stimmen nicht überein'
+      : next === current ? 'Neue PIN ist gleich der aktuellen' : '';
+  if (error) return ($('#pin-errors').textContent = error);
+  if (!(await confirmDialog({
+    title: 'PIN ändern?',
+    message: 'Alle anderen Geräte müssen sich danach mit der neuen PIN anmelden.',
+    confirmLabel: 'PIN ändern',
+  }))) return;
+
+  const btn = pinForm.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    await api('/api/pin', { method: 'PUT', body: { current, next } });
+    pinForm.reset();
+    toast('PIN geändert');
+  } catch (err) {
+    $('#pin-errors').textContent = err.message;
   } finally {
     btn.disabled = false;
   }

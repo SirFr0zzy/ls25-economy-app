@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LS25 Einstellungen</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../style.css">
 </head>
 <body>
   <header class="top">
     <h1>Einstellungen</h1>
     <div class="actions">
-      <a class="btn secondary" href="/">← Zum Dashboard</a>
+      <a class="btn secondary" href="./">← Zur Verwaltung</a>
       <button id="btn-logout" class="secondary">Abmelden</button>
     </div>
   </header>
@@ -85,6 +85,32 @@
         <span class="status" id="status"></span>
       </div>
     </form>
+
+    <section class="card">
+      <h2>Admin-PIN ändern</h2>
+      <p class="lead">4–8 Ziffern. Alle anderen angemeldeten Geräte werden danach abgemeldet.</p>
+      <form id="pin-change" class="fields" autocomplete="off">
+        <div class="field">
+          <label for="pin-current">Aktuelle PIN</label>
+          <div><input id="pin-current" name="current" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required></div>
+        </div>
+        <div class="field">
+          <label for="pin-next">Neue PIN</label>
+          <div><input id="pin-next" name="next" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
+        </div>
+        <div class="field">
+          <label for="pin-repeat">Neue PIN wiederholen</label>
+          <div><input id="pin-repeat" name="repeat" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
+        </div>
+        <div class="field">
+          <span></span>
+          <div class="pin-actions">
+            <button type="submit">PIN ändern</button>
+            <span class="errors" id="pin-errors"></span>
+          </div>
+        </div>
+      </form>
+    </section>
 
     <section class="card danger">
       <h2>Verlauf löschen</h2>

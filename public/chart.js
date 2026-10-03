@@ -120,8 +120,9 @@ export function renderPriceChart(container, { history, basePrice, periodLabels, 
     dot.setAttribute('cy', y(h.price));
     tip.innerHTML = `
       <div class="tt-price">${format.money(h.price)}</div>
-      <div>${periodLabels[h.period_type]} · WF ${format.num(h.economy_factor)}</div>
-      <div class="tt-muted">NF ${format.num(h.demand_factor)} · ZF ${format.num(h.random_factor)}</div>
+      <div>${periodLabels[h.period_type]}${h.economy_factor != null ? ` · WF ${format.num(h.economy_factor)}` : ''}</div>
+      ${h.demand_factor != null
+        ? `<div class="tt-muted">NF ${format.num(h.demand_factor)} · ZF ${format.num(h.random_factor)}</div>` : ''}
       <div class="tt-muted">${format.date(h.created_at)}</div>`;
     // Tooltip neben den Punkt, auf der Seite mit mehr Platz
     const scale = container.clientWidth / width;

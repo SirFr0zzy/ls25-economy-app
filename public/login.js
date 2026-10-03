@@ -8,7 +8,7 @@ let lockTimer = null;
 // Nur Weiterleitungen innerhalb der Seite zulassen
 const next = (() => {
   const n = new URLSearchParams(location.search).get('next');
-  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/';
+  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/admin/';
 })();
 
 function build(length) {

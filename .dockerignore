@@ -6,4 +6,3 @@ node_modules
 *.xlsx
 README.md
 docker-compose.yml
-Caddyfile

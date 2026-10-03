@@ -39,3 +39,11 @@ CREATE TABLE IF NOT EXISTS settings (
   config     JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Admin-PIN (genau eine Zeile), als scrypt-Hash. Beim ersten Start aus APP_PIN in .env angelegt.
+CREATE TABLE IF NOT EXISTS auth (
+  id         INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  pin_hash   TEXT NOT NULL,
+  pin_length INTEGER NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

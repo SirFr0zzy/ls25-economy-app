@@ -17,12 +17,20 @@ npm run db:up
 npm run dev
 ```
 
-Die Seite ist per **PIN** geschützt (`APP_PIN` in `.env`, 4–8 Ziffern). Nach 5 Fehlversuchen ist der Login
-für 5 Minuten gesperrt. Eine Anmeldung gilt 30 Tage; PIN ändern meldet alle Geräte ab.
+## Bereiche
 
-## Deployment auf einem Server (VPS)
+- **Marktansicht** `/` – öffentlich, nur zum Anschauen: aktuelle Wirtschaftslage, Preise, Trend und Hinweise.
+  Faktoren werden nicht angezeigt. Aktualisiert sich alle 30 Sekunden.
+- **Verwaltung** `/admin/` – per **PIN** geschützt: Perioden wechseln, Preise würfeln, Produkte, Einstellungen.
 
-Voraussetzungen: Docker installiert, eine Domain mit A-Record auf die Server-IP, Ports 80 und 443 offen.
+Die PIN wird beim allerersten Start aus `APP_PIN` in `.env` übernommen und danach im Adminbereich unter
+**Einstellungen → Admin-PIN ändern** gesetzt (gespeichert als scrypt-Hash in der Tabelle `auth`; `APP_PIN` wird
+dann ignoriert). Nach 5 Fehlversuchen ist der Login für 5 Minuten gesperrt. Eine Anmeldung gilt 30 Tage;
+PIN ändern meldet alle anderen Geräte ab.
+
+## Deployment auf einem Server
+
+Voraussetzung: Docker ist installiert.
 
 ```bash
 git clone https://github.com/SirFr0zzy/ls25-economy-app.git && cd ls25-economy-app
@@ -30,21 +38,24 @@ cp .env.example .env
 # .env anpassen:
 #   POSTGRES_PASSWORD → openssl rand -hex 16
 #   SESSION_SECRET    → openssl rand -hex 32
-#   APP_PIN           → eigene PIN
-#   DOMAIN            → z. B. wirtschaft.meinedomain.de
-docker compose --profile proxy up -d --build
+#   APP_PIN           → Start-PIN (danach im Adminbereich ändern)
+#   PORT / APP_BIND   → z. B. 3000 / 0.0.0.0
+docker compose up -d --build
 ```
 
-Caddy holt automatisch ein HTTPS-Zertifikat. App und Datenbank sind nur intern bzw. über `127.0.0.1` erreichbar,
-öffentlich ist nur Caddy auf 80/443.
+Die App ist dann unter `http://<server-ip>:3000` erreichbar, die Datenbank bleibt intern.
 
-Update: `git pull && docker compose --profile proxy up -d --build`
+Update: `git pull && docker compose up -d --build`
 
 Backup der Datenbank:
 
 ```bash
 docker compose exec db pg_dump -U ls25 ls25_wirtschaft > backup.sql
 ```
+
+Hinweis: Ohne HTTPS wird die PIN unverschlüsselt übertragen. Wenn die Seite übers Internet erreichbar ist,
+empfiehlt sich ein vorhandener Reverse-Proxy mit HTTPS (z. B. von deinem Hoster) vor Port 3000 –
+dann `TRUST_PROXY=true` setzen.
 
 Alternativ läuft die App auch auf Plattformen wie Railway oder Render: dort `DATABASE_URL`, `APP_PIN` und
 `SESSION_SECRET` als Umgebungsvariablen setzen, das `Dockerfile` wird automatisch erkannt.

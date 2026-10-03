@@ -79,5 +79,5 @@ export async function api(path, options = {}) {
 document.getElementById('btn-logout')?.addEventListener('click', async () => {
   if (!(await confirmDialog({ title: 'Abmelden?', confirmLabel: 'Abmelden' }))) return;
   await fetch('/api/logout', { method: 'POST' });
-  location.href = '/login.html';
+  location.href = '/';
 });

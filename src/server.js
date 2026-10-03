@@ -2,7 +2,7 @@ import express from 'express';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool, tx } from './db.js';
-import { authRoutes, requireAuth } from './auth.js';
+import { authRoutes, initAuth, requireAuth } from './auth.js';
 import {
   PERIOD_LABELS, DEFAULT_CONFIG, validateConfig,
   nextPeriodProbabilities, drawNextPeriod, createPeriod, rollProductFactors, finalPrice, rand2,
@@ -12,7 +12,8 @@ import {
 const SEED_PRODUCTS = [['Kleidung', 26265], ['Bier', 3657.5], ['Brot', 5017], ['Kuchen', 9850.5]];
 
 const app = express();
-app.set('trust proxy', 1); // hinter Caddy: echte Client-IP und HTTPS erkennen
+// Nur hinter einem Reverse-Proxy einschalten – sonst könnte X-Forwarded-For die IP-Sperre aushebeln
+app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
 app.disable('x-powered-by');
 app.use(express.json());
 
@@ -24,7 +25,7 @@ app.get('/api/health', async (_req, res) => {
     res.status(503).json({ ok: false });
   }
 });
-authRoutes(app);
+authRoutes(app, pool);
 app.use(requireAuth);
 app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 
@@ -113,6 +114,35 @@ const route = (fn) => async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+// --- Öffentliche Marktansicht: nur Preise, keine Faktoren ---
+
+app.get('/api/public/market', route(async (_req, res) => {
+  const { period, labels, products } = await getState();
+  res.json({
+    period: { type: period.type, started_at: period.started_at },
+    labels,
+    products: products.map((p) => ({
+      id: p.id, name: p.name, base_price: p.base_price, price: p.price, hint: p.hint, spark: p.spark,
+    })),
+  });
+}));
+
+app.get('/api/public/products/:id/history', route(async (req, res) => {
+  const { rows: [product] } = await pool.query('SELECT id, name, base_price FROM products WHERE id = $1', [req.params.id]);
+  if (!product) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  const { rows: history } = await pool.query(
+    `SELECT * FROM (
+       SELECT h.id, h.created_at, h.price, h.period_id, p.type AS period_type
+       FROM price_history h JOIN periods p ON p.id = h.period_id
+       WHERE h.product_id = $1 ORDER BY h.id DESC LIMIT 200) x
+     ORDER BY id`,
+    [product.id],
+  );
+  res.json({ product, history: history.map(({ id, ...h }) => h), labels: PERIOD_LABELS });
+}));
+
+// --- Adminbereich (PIN) ---
 
 app.get('/api/state', route(async (_req, res) => res.json(await getState())));
 
@@ -220,6 +250,7 @@ app.delete('/api/history', route(async (_req, res) => {
 
 // Schema anwenden; beim allerersten Start Startprodukte anlegen und mit einer normalen Periode beginnen
 await pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+await initAuth(pool);
 await tx(async (db) => {
   if (await currentPeriod(db)) return;
   for (const [name, price] of SEED_PRODUCTS) {
