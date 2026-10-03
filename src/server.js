@@ -115,6 +115,33 @@ const route = (fn) => async (req, res) => {
   }
 };
 
+// --- Spielzeit aus LS25 über die Wirtschafts-Bridge (ls25-mod/bridge) ---
+
+// Basis-URL der Bridge, z. B. http://host.docker.internal:8787 (leer = Anzeige aus)
+const GAME_TIME_URL = (process.env.GAME_TIME_URL ?? '').trim().replace(/\/+$/, '').replace(/\/api\/(state|time)$/, '');
+const GAME_TIME_CACHE_MS = 2000;
+let gameTimeCache = { at: 0, data: null };
+
+async function fetchGameTime() {
+  try {
+    const res = await fetch(`${GAME_TIME_URL}/api/state`, { signal: AbortSignal.timeout(2000) });
+    const body = await res.json();
+    if (!res.ok) return { enabled: true, reachable: true, live: false, error: body.error };
+    return { enabled: true, reachable: true, live: body.live, ageSeconds: body.ageSeconds, time: body.time, date: body.date };
+  } catch {
+    return { enabled: true, reachable: false, live: false };
+  }
+}
+
+// Wird von allen Seiten alle paar Sekunden abgefragt → kurz zwischenspeichern
+app.get('/api/public/game-time', route(async (_req, res) => {
+  if (!GAME_TIME_URL) return res.json({ enabled: false });
+  if (Date.now() - gameTimeCache.at > GAME_TIME_CACHE_MS) {
+    gameTimeCache = { at: Date.now(), data: await fetchGameTime() };
+  }
+  res.json(gameTimeCache.data);
+}));
+
 // --- Öffentliche Marktansicht: nur Preise – keine Faktoren, kein Basispreis ---
 
 app.get('/api/public/market', route(async (_req, res) => {

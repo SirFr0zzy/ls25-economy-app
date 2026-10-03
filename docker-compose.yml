@@ -28,6 +28,10 @@ services:
       APP_PIN: ${APP_PIN:-}
       SESSION_SECRET: ${SESSION_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      GAME_TIME_URL: ${GAME_TIME_URL:-}
+    # Damit die App eine Bridge auf dem Host-Rechner über host.docker.internal erreicht (auch unter Linux)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Erreichbar über APP_BIND:PORT (Standard nur localhost)
     ports:
       - "${APP_BIND:-127.0.0.1}:${PORT:-3000}:3000"

@@ -28,6 +28,19 @@ Die PIN wird beim allerersten Start aus `APP_PIN` in `.env` übernommen und dana
 dann ignoriert). Nach 5 Fehlversuchen ist der Login für 5 Minuten gesperrt. Eine Anmeldung gilt 30 Tage;
 PIN ändern meldet alle anderen Geräte ab.
 
+## Spielzeit aus LS25
+
+Mit der Mod und Bridge aus [`ls25-mod/`](ls25-mod/README.md) zeigen Markt- und Adminbereich oben in der Leiste
+die aktuelle Spielzeit und das Datum an. Dazu in `.env` die Adresse der Bridge eintragen:
+
+```
+GAME_TIME_URL=http://host.docker.internal:8787   # Bridge auf demselben Rechner wie Docker
+GAME_TIME_URL=http://192.168.1.50:8787           # Bridge auf einem anderen Rechner
+```
+
+Die App fragt die Bridge serverseitig ab (der Browser muss sie also nicht erreichen können). Leer = keine Anzeige.
+Ist das Spiel pausiert oder beendet, wird der letzte Stand ausgegraut angezeigt.
+
 ## Deployment auf einem Server
 
 Voraussetzung: Docker ist installiert.
