@@ -74,7 +74,7 @@ input {
 .add-form input[name=base_price] { width: 130px; }
 
 /* Periode */
-.period { border-top: 4px solid var(--period-color, var(--normal)); }
+.period { box-shadow: inset 0 4px 0 var(--period-color, var(--normal)); } /* Inset-Schatten folgt der Rundung, ein Border-Top nicht */
 .period-name { font-size: 34px; font-weight: 700; color: var(--period-color, var(--normal)); margin-bottom: 10px; }
 .kv { margin: 0; display: grid; gap: 6px; }
 .kv div { display: flex; justify-content: space-between; gap: 12px; }
