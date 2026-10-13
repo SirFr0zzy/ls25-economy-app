@@ -10,7 +10,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const HEIGHT = 260;
 const M = { top: 24, right: 20, bottom: 30, left: 78 };
 
-const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const moneyShort = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 let dialog = null;
@@ -33,7 +33,7 @@ function el(tag, attrs = {}, parent) {
 
 // Schrittweite fürs Ziehen/Pfeiltasten: ~1/200 des sichtbaren Bereichs, auf "runde" Werte
 function step() {
-  const raw = (domain[1] - domain[0]) / 200;
+  const raw = Math.max(1, (domain[1] - domain[0]) / 200); // mind. 1 €, sonst Schritte mit Cent
   const mag = 10 ** Math.floor(Math.log10(raw || 1));
   return [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw);
 }
@@ -63,7 +63,7 @@ function build() {
       ${MONTHS_LONG.map((m, i) => `
         <label class="mp-field" data-month="${i}">
           <span>${m}</span>
-          <input type="number" min="0" step="0.01" inputmode="decimal" data-i="${i}">
+          <input type="number" min="0" step="1" inputmode="numeric" data-i="${i}">
         </label>`).join('')}
     </div>
     <div class="mp-actions">
@@ -185,7 +185,7 @@ function valueFromPointer(e) {
 }
 
 function setValue(i, v) {
-  values[i] = Math.round(v * 100) / 100;
+  values[i] = Math.round(v);
   const input = dialog.querySelector(`[data-grid] input[data-i="${i}"]`);
   input.value = values[i];
   input.classList.remove('invalid');

@@ -126,5 +126,5 @@ export function rollProductFactors(config) {
 // plannedShare = fester Anteil des (Monats-)Basispreises, der Rest schwankt mit den Faktoren
 export function finalPrice(basePrice, economy, demand, random, plannedShare = 0) {
   const factor = plannedShare + (1 - plannedShare) * economy * demand * random;
-  return Math.round(basePrice * factor * 100) / 100;
+  return Math.round(basePrice * factor);
 }

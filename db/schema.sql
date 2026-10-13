@@ -53,3 +53,6 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS monthly_prices JSONB;
 
 -- Fortlaufender Spielmonat (aus Jahr + Periode), ab dem die Periode für den automatischen Wechsel zählt
 ALTER TABLE periods ADD COLUMN IF NOT EXISTS game_month_index INTEGER;
+
+-- Preise sind volle Euro: alte Basispreise mit Cent einmalig runden (danach No-Op)
+UPDATE products SET base_price = ROUND(base_price) WHERE base_price <> ROUND(base_price);

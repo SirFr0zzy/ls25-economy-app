@@ -3,7 +3,7 @@ import { api, toast } from './ui.js';
 import { createProductSort } from './product-sort.js';
 
 const $ = (sel) => document.querySelector(sel);
-const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const num = (v, d = 1) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const REFRESH_MS = 30_000;

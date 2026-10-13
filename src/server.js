@@ -10,7 +10,7 @@ import {
 } from './economy.js';
 
 // Startdaten aus prototyp.xlsx
-const SEED_PRODUCTS = [['Kleidung', 26265], ['Bier', 3657.5], ['Brot', 5017], ['Kuchen', 9850.5]];
+const SEED_PRODUCTS = [['Kleidung', 26265], ['Bier', 3658], ['Brot', 5017], ['Kuchen', 9851]];
 
 const app = express();
 // Nur hinter einem Reverse-Proxy einschalten – sonst könnte X-Forwarded-For die IP-Sperre aushebeln
@@ -282,7 +282,7 @@ app.post('/api/prices/reroll', route(async (_req, res) => {
 
 function parseProduct(body) {
   const name = String(body.name ?? '').trim();
-  const basePrice = Number(body.base_price);
+  const basePrice = Math.round(Number(body.base_price));
   if (!name || !Number.isFinite(basePrice) || basePrice < 0) return null;
   return { name, basePrice };
 }
@@ -354,7 +354,7 @@ app.put('/api/products/:id/monthly-prices', route(async (req, res) => {
   const valid = prices === null
     || (Array.isArray(prices) && prices.length === 12 && prices.every((v) => Number.isFinite(v) && v >= 0));
   if (!valid) return res.status(400).json({ error: '12 Monatspreise (Zahlen ≥ 0) oder null erwartet' });
-  const rounded = prices && prices.map((v) => Math.round(v * 100) / 100);
+  const rounded = prices && prices.map((v) => Math.round(v));
   const { rowCount } = await pool.query(
     'UPDATE products SET monthly_prices = $2, updated_at = now() WHERE id = $1',
     [req.params.id, rounded && JSON.stringify(rounded)]);

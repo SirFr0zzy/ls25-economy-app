@@ -4,7 +4,7 @@ import { createProductSort } from '../product-sort.js';
 import { openMonthlyPrices } from './monthly-prices.js';
 
 const $ = (sel) => document.querySelector(sel);
-const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const num = (v, d = 2) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (v) => `${Math.round(v * 100)} %`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -97,7 +97,7 @@ function render() {
         <td>${editing ? `<input name="name" value="${esc(p.name)}">`
           : `<button class="link" data-act="chart">${esc(p.name)}</button>`}</td>
         <td class="num">${editing
-          ? `<input name="base_price" type="number" step="0.01" min="0" value="${p.base_price}">`
+          ? `<input name="base_price" type="number" step="1" min="0" value="${p.base_price}">`
           : `${money.format(base)}${monthlyActive
             ? `<span class="mp-badge" title="Monatspreis${state.gameMonth ? ` für ${MONTH_NAMES[state.gameMonth - 1]}` : ''} aktiv – normaler Basispreis ${money.format(p.base_price)}">${state.gameMonth ? MONTH_NAMES[state.gameMonth - 1].slice(0, 3) : 'Monat'}</span>` : ''}`}</td>
         <td class="num">${num(period.economy_factor)}</td>
